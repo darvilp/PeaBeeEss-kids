@@ -50,3 +50,26 @@ adb shell am start -n dev.peabeeess.tv/.MainActivity
 2. Let Sunrise end. Cancel the five-second countdown. Replay and let it complete. Sunset should play once with higher tones and return to the list. Check that Next skips immediately and is absent on Sunset.
 3. Turn autoplay off. Confirm Sunrise stops without a countdown. Start Sunset directly and check that it cannot wrap. Press Home during playback and confirm audio stops.
 4. On physical hardware, also check launcher visibility, remote focus, overscan, subtitle legibility, hardware decoding and A/V sync through the transition. A network failure and live PBS redirects need a separate permitted network source. The local demo cannot exercise them.
+
+## Optional live smoke test (debug only)
+
+Use only permitted, currently available, unencrypted public PBS KIDS streams in a supported region. Check the public pages for availability and DRM status first. Stop if access is denied. The app has no website parser. Its debug variant accepts a private file with two consecutive episodes of one show, in order. Keep this file outside the checkout. Each UTF-8 line has seven tab-separated fields without a header.
+
+1. Episode ID
+2. Title
+3. Show
+4. Season number
+5. Episode number
+6. Expiration time in Unix **milliseconds**
+7. The original HTTPS HLS redirect supplied by PBS at urs.pbs.org (never a signed CDN URL)
+
+Install the debug APK first. Run the following on an authorized device with the private file in your current directory.
+
+```sh
+adb shell am force-stop dev.peabeeess.tv
+adb shell run-as dev.peabeeess.tv mkdir -p files
+adb shell -T 'run-as dev.peabeeess.tv sh -c "cat > files/playback.tsv"' < playback.tsv
+adb shell am start -n dev.peabeeess.tv/.MainActivity
+```
+
+Verify that the expected show replaces Bounce and that launch is silent. Press Select, enable English captions, seek near the end, verify the countdown and second stream, then check the final stop. Try Next separately. Interrupt connectivity and confirm that playback reports failure without restarting the queue. Invalid or expired input on launch falls back to Bounce. To restore the bundled demo, run `adb shell run-as dev.peabeeess.tv rm -f files/playback.tsv` and restart the app.

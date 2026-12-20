@@ -8,6 +8,7 @@ data class Episode(
     val number: Int,
     val expiresAtMillis: Long = Long.MAX_VALUE,
     val fullLength: Boolean = true,
+    val hlsUrl: String? = null,
 )
 
 fun episodes(records: List<Episode>, show: String, now: Long): List<Episode> =

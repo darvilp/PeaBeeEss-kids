@@ -28,6 +28,11 @@ import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 
 private fun Episode.mediaItem(): MediaItem {
+    hlsUrl?.let { url ->
+        // Media3 follows HTTPS redirects and discovers the HLS subtitle groups.
+        return MediaItem.Builder().setMediaId(id).setUri(url)
+            .setMimeType(MimeTypes.APPLICATION_M3U8).build()
+    }
     val base = "asset:///$id/"
     val captions = MediaItem.SubtitleConfiguration.Builder(Uri.parse(base + "en.vtt"))
         .setMimeType(MimeTypes.TEXT_VTT)
@@ -43,6 +48,7 @@ private fun Episode.mediaItem(): MediaItem {
 
 @UnstableApi
 class MainActivity : ComponentActivity() {
+    private var library = catalog
     private var queue by mutableStateOf<Queue?>(null)
     private var selected by mutableStateOf(catalog.first())
     private var autoplay by mutableStateOf(true)
@@ -53,6 +59,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val sample = filesDir.resolve("playback.tsv")
+        if (BuildConfig.DEBUG && sample.isFile) {
+            runCatching { playbackSample(sample.readLines(), System.currentTimeMillis()) }
+                .onSuccess {
+                    library = it
+                    selected = it.first()
+                }
+                .onFailure { notice = "Invalid or expired sample. Showing local demos." }
+        }
         setContent {
             MaterialTheme(colorScheme = androidx.tv.material3.darkColorScheme()) {
                 Box(Modifier.fillMaxSize().background(Color(0xff10182b)).padding(32.dp)) {
@@ -83,18 +98,25 @@ class MainActivity : ComponentActivity() {
     private fun Browse() {
         val focus = remember { FocusRequester() }
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("Bounce", color = Color.White, style = MaterialTheme.typography.headlineLarge)
-            for (episode in episodes(catalog, "Bounce", System.currentTimeMillis())) {
+            Text(library.first().show, color = Color.White, style = MaterialTheme.typography.headlineLarge)
+            val available = episodes(library, library.first().show, System.currentTimeMillis())
+            val focused = selected.takeIf { it in available } ?: available.firstOrNull()
+            if (available.isEmpty()) Text("Episodes expired", color = Color.White)
+            for (episode in available) {
                 val action = if ((positions[episode.id] ?: 0L) > 0) "Resume" else "Play"
                 Button(
-                    modifier = if (episode == selected) Modifier.focusRequester(focus) else Modifier,
+                    modifier = if (episode == focused) Modifier.focusRequester(focus) else Modifier,
                     onClick = {
                         selected = episode
-                        queue = Queue.start(catalog, episode, System.currentTimeMillis())
+                        queue = Queue.start(library, episode, System.currentTimeMillis())
+                        if (queue == null) notice = "Episode expired"
                     },
                 ) { Text("$action   ·   ${episode.number}   ${episode.title}") }
             }
-            Button(onClick = { autoplay = !autoplay }) {
+            Button(
+                onClick = { autoplay = !autoplay },
+                modifier = if (available.isEmpty()) Modifier.focusRequester(focus) else Modifier,
+            ) {
                 Text(if (autoplay) "Autoplay on" else "Autoplay off")
             }
             Text(notice, color = Color.White)

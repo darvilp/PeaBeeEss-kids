@@ -2,7 +2,7 @@
 
 An unofficial, personal PBS KIDS video client planned for **Android TV and Google TV**. Open the app in silence, find a show with the remote, and decide what plays next.
 
-**Status** — Android TV prototype, pending an SDK build and device test. The demo plays two original 16-second HLS clips with English WebVTT captions from local assets. It needs no network access. See [build and device checks](docs/cloud-setup.md) and the separate [desktop playback investigation](docs/playback-investigation.md).
+**Status** — Android TV prototype, pending an SDK build and device test. The demo plays two original 16-second HLS clips with English WebVTT captions from local assets. The bundled demo works offline. An optional debug-only device test accepts two public PBS HLS redirects from a private file. See [build and device checks](docs/cloud-setup.md) and the separate [desktop playback investigation](docs/playback-investigation.md).
 
 ## Demo checklist
 
