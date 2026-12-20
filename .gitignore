@@ -19,3 +19,6 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+
+# Private live playback smoke test
+playback.tsv

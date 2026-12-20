@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
     private var autoplay by mutableStateOf(true)
     private var captions by mutableStateOf(true)
     private var notice by mutableStateOf("")
-    private val positions = mutableMapOf<String, Long>()
+    private val positions = mutableStateMapOf<String, Long>()
     private var activePlayer: ExoPlayer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {

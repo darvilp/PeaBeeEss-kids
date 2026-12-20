@@ -2,7 +2,7 @@
 
 An unofficial, personal PBS KIDS video client planned for **Android TV and Google TV**. Open the app in silence, find a show with the remote, and decide what plays next.
 
-**Status** — Android TV prototype, pending an SDK build and device test. The demo plays two original 16-second HLS clips with English WebVTT captions from local assets. The bundled demo works offline. An optional debug-only device test accepts two public PBS HLS redirects from a private file. See [build and device checks](docs/cloud-setup.md) and the separate [desktop playback investigation](docs/playback-investigation.md).
+**Status** — The debug APK has been built and tested on an Android TV API 25 emulator. A physical TV test is still pending. The demo plays two original 16-second HLS clips with English WebVTT captions from local assets. The bundled demo works offline. An optional debug-only device test accepts two public PBS HLS redirects from a private file. See [build and device checks](docs/cloud-setup.md) and the separate [desktop playback investigation](docs/playback-investigation.md).
 
 ## Demo checklist
 
@@ -11,7 +11,7 @@ An unofficial, personal PBS KIDS video client planned for **Android TV and Googl
 3. With autoplay enabled, show a cancellable countdown and play the next available episode once. Stop at the end. With autoplay disabled, stop after the selected episode.
 4. Verify that an expired episode or failed connection cannot cause a retry loop.
 
-## Browsing and playback
+## Planned browsing and playback features
 
 - Search by show or episode title. Save favorite shows, favorite episodes and viewing progress on the device.
 - Keep clips separate from full episodes. Deduplicate by episode ID across collections and sort known season and episode numbers numerically.

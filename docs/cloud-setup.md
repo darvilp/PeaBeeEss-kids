@@ -17,7 +17,7 @@ sdkmanager --list_installed
 adb version
 ```
 
-Once the Android project exists, commit its Gradle wrapper and run the following from the repository root.
+Run the checked-in Gradle wrapper from the repository root.
 
 ```sh
 ./gradlew testDebugUnitTest assembleDebug
@@ -43,7 +43,7 @@ On a TV emulator or an already authorized physical TV, install the debug build a
 
 ```sh
 adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n dev.peabeeess.tv/.MainActivity
+adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n dev.peabeeess.tv/.MainActivity
 ```
 
 1. Verify silent launch. Move down to Sunset, then up to Sunrise. Press Select. Check picture, low tones, CC toggle, pause and seek. Press Back and confirm focus and in-session resume.
@@ -69,7 +69,20 @@ Install the debug APK first. Run the following on an authorized device with the 
 adb shell am force-stop dev.peabeeess.tv
 adb shell run-as dev.peabeeess.tv mkdir -p files
 adb shell -T 'run-as dev.peabeeess.tv sh -c "cat > files/playback.tsv"' < playback.tsv
-adb shell am start -n dev.peabeeess.tv/.MainActivity
+adb shell am start -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n dev.peabeeess.tv/.MainActivity
 ```
 
 Verify that the expected show replaces Bounce and that launch is silent. Press Select, enable English captions, seek near the end, verify the countdown and second stream, then check the final stop. Try Next separately. Interrupt connectivity and confirm that playback reports failure without restarting the queue. Invalid or expired input on launch falls back to Bounce. To restore the bundled demo, run `adb shell run-as dev.peabeeess.tv rm -f files/playback.tsv` and restart the app.
+
+## Android TV emulator results
+
+The debug APK ran on the Android TV API 25 x86 image with Emulator 37.3.10. The bundled clips played in order, showed captions and the cancellable countdown, then returned to the list with Finished and focus on Sunset. Two short, live PBS samples rendered captions and video. Remote checks covered pause, CC off/on, Forward, Next, Back, focus restoration and in-session resume.
+
+The cloud VM lacked KVM. The default software CPU caused a decoder crash (SIGILL in the system H.264 decoder). The following configuration worked on that host with an existing TV AVD named PeaBeeTV25.
+
+```sh
+ANDROID_I_WANT_MY_TCG=yes emulator -avd PeaBeeTV25 -no-window -no-snapshot -no-audio \
+  -gpu swiftshader -memory 2048 -accel off -cores 2 -feature -Wifi -qemu -cpu Nehalem
+```
+
+The live test also used the cloud proxy and its CA on a temporary emulator system image. The APK does not contain that CA. Software emulation was slow and logged audio underruns. Verify smooth playback, sound and A/V sync on a physical TV. Full PBS episodes and end-to-end transitions between live streams remain untested.
