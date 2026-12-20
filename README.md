@@ -1,33 +1,31 @@
-# PeaBeeEss-kids
+# PeaBeeEss Kids
 
-An unofficial, personal PBS KIDS video client planned for **Android TV and Google TV**. Open the app in silence, find a show with the remote, and decide what plays next.
+A personal, unofficial on-demand PBS KIDS client for Android TV and Google TV. Built with Kotlin, Compose for TV and Media3. It starts silently and keeps one shared household library on the device.
 
-**Status** — The debug APK has been built and tested on an Android TV API 25 emulator. A physical TV test is still pending. The demo plays two original 16-second HLS clips with English WebVTT captions from local assets. The bundled demo works offline. An optional debug-only device test accepts two public PBS HLS redirects from a private file. See [build and device checks](docs/cloud-setup.md) and the separate [desktop playback investigation](docs/playback-investigation.md).
+## Install
 
-## GitHub updates
+Download the universal debug APK from the [private releases page](https://github.com/darvilp/PeaBeeEss-kids/releases/latest) and install it on a trusted Android TV device running Android 6 or later.
 
-On the TV, select **Check for updates** below Autoplay. [Set up read-only access](docs/updates.md) once for this private repository. The app then checks on launch at most once every 24 hours. Download and installation both require your input.
+```sh
+adb install -r PeaBeeEss-Kids-TV-1.0.0.apk
+```
 
-## Demo checklist
+The APK uses the same debug signing certificate as the original demo. The optional [GitHub updater](docs/updates.md) needs read-only access to this private repository. No credentials are bundled in the app.
 
-1. Launch without previews or audio. Use the D-pad to select an episode and press Play.
-2. Check pause, seeking, captions, resume and Back. Returning to the list should restore focus to the selected episode.
-3. With autoplay enabled, show a cancellable countdown and play the next available episode once. Stop at the end. With autoplay disabled, stop after the selected episode.
-4. Verify that an expired episode or failed connection cannot cause a retry loop.
+## Use the remote
 
-## Planned browsing and playback features
+- **Home** has a featured video, Continue Watching, Next Up, favorites, shows, recent episodes, movies and an American Sign Language shelf when available. Select a video to start it or inspect its details.
+- **Browse** has an A–Z jump bar. Select a show to see episodes, seasons when known and separate groups for short videos. **Search** uses the TV keyboard and matches show names and video title prefixes. Press Left at the start of a row to open navigation. Back returns to the previous view.
+- **ASL** cycles through **All videos**, **ASL only** and **Hide ASL** on Home, Browse, Search, show pages and in Settings. The choice persists on this TV. With All videos selected, a matching alternate edition has a shortcut on the video details page. A yellow badge identifies signed videos. Captions are separate.
+- **My Library** holds favorite shows and videos, unfinished videos and watch history. Resume, start over or mark a video watched from its details.
+- **Playback** uses Select to play or pause. Press Up and then Left or Right on the timeline to jump by minutes. The control bar has shorter seeks, caption and audio preferences, Next when available, and Stop. Language and audio description availability depends on the stream.
+- **Autoplay** continues through the remaining full episodes of the same show and edition. It uses numeric season and episode order if all numbers are available, otherwise PBS listing order. Cancel the five-second countdown or choose Play now. The list ends without wrapping. Movies and clips play individually.
+- **Settings** lets parents hide shows, require full episodes and protect Settings with a four-digit PIN. Autoplay defaults to all remaining episodes. You can turn it off or choose one, two or three episodes including the selected one. Clearing history leaves favorites intact.
 
-- Search by show or episode title. Save favorite shows, favorite episodes and viewing progress on the device.
-- Keep clips separate from full episodes. Deduplicate by episode ID across collections and sort known season and episode numbers numerically.
-- Keep autoplay within the selected show. Let viewers skip watched episodes, set an episode limit and replay a favorite intentionally.
-- Resolve playback URLs when needed. Keep website parsing separate from catalog, queue and player code so a change to the PBS website is easier to fix.
+## Catalog and availability
 
-## Phones and tablets
+The app reads the [public PBS KIDS home API](https://content.services.pbskids.org/v2/kidspbsorg/home/?imgsizes=showLogo:88x88,showLogoSquare:100x100) and its program listings. The [video pages](https://pbskids.org/videos) add artwork, more listings, ASL collections, numbering and playback metadata. Public video sitemaps fill search gaps in the background. Each source may change or omit information. The TV caches metadata and search results get more complete as indexing proceeds. Scanning pauses during playback and when the app is out of view. Reopen the app to continue, or use Settings → Refresh catalog.
 
-Share the catalog, queue, playback and persistence logic. Keep touch controls and adaptive layouts possible while prioritizing remote navigation and readable TV layouts. A separate mobile app is outside the first milestone.
+A sitemap entry with no show or episode classification is withheld when a show is hidden or full-episodes-only is enabled. ASL detection uses PBS title labels. Pairing requires a unique opposite edition with matching show, type, title and compatible episode numbers. Availability is checked again at Play. The player uses clear PBS HLS redirects and leaves playback restrictions in place. No PBS video is bundled or rehosted.
 
-## Development
-
-See the [Codex Cloud setup notes](docs/cloud-setup.md) for toolchain preparation and the first build checks.
-
-This project is independent of PBS. Respect the [PBS KIDS terms](https://pbskids.org/privacy/termsofuse), US viewing restrictions and content availability. The repository contains no PBS media.
+See [build and TV checks](docs/cloud-setup.md), [updater setup](docs/updates.md) and the [original playback investigation](docs/playback-investigation.md). This project is independent of PBS. Respect the [PBS KIDS terms](https://pbskids.org/privacy/termsofuse), US viewing restrictions and content availability. Keep the app private.

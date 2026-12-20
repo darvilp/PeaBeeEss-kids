@@ -1,16 +1,16 @@
 # GitHub updates on Android TV
 
-Version 0.2.0 adds the updater. Install it once over the existing debug build using the same signing key. If you have multiple devices connected, set `ANDROID_SERIAL` to the TV shown by `adb devices`.
+The updater is available in Settings. Install the first build directly using the same signing key as any existing installation. If you have multiple devices connected, set `ANDROID_SERIAL` to the TV shown by `adb devices`.
 
 ```sh
-adb install -r PeaBeeEss-Kids-TV-0.2.0-debug.apk
+adb install -r PeaBeeEss-Kids-TV-1.0.0.apk
 ```
 
 ## Connect this private repository
 
 1. On a trusted computer, [create a fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new). Set an expiration, select only **darvilp/PeaBeeEss-kids**, and choose **Contents → Read-only**. Leave other optional permissions off. This grants read access to repository contents, including source. [GitHub documents the required release permissions](https://docs.github.com/en/rest/releases/releases#get-the-latest-release).
 2. From the project checkout, run the command below in Bash with ADB connected to the TV. Paste the token into the hidden prompt. Keep it out of chat, command arguments, build settings and Git.
-3. On the TV, select **Check for updates**. The private repository may have no published releases yet. A branch push or a CI artifact alone will not appear.
+3. On the TV, select **Settings → Check for updates**. A branch push or a CI artifact alone will not appear.
 
 ```sh
 bash tools/github-updates.sh enable
@@ -26,7 +26,7 @@ After setup the app checks at launch at most once every 24 hours. The button let
 
 ## Prepare a compatible release
 
-- Increment both `versionCode` and `versionName` in `app/build.gradle.kts`. Use numeric versions such as `0.2.1`. Run `./gradlew testDebugUnitTest assembleDebug`.
+- Increment both `versionCode` and `versionName` in `app/build.gradle.kts`. Use numeric versions such as `1.0.1`. Run `./gradlew testDebugUnitTest assembleDebug`.
 - Keep the package ID `dev.peabeeess.tv` and use the **same signing key** as the installed build. A fresh debug keystore on another computer or CI runner usually produces an incompatible signature. Preserve the existing key securely outside Git. Check the signing certificate with `apksigner verify --print-certs`.
-- Publish a stable release on the private repository, mark it latest, and use the matching tag, for example `v0.2.1`. Attach exactly one universal APK up to 128 MiB. Keep tokens and playback files out of release assets.
+- Publish a stable release on the private repository, mark it latest, and use the matching tag, for example `v1.0.1`. Attach exactly one universal APK up to 128 MiB. Keep tokens and playback files out of release assets.
 - The app checks the download length, GitHub SHA-256 digest when supplied, package ID, version name, increasing version code and signing certificate. Drafts and prereleases are excluded. A failed check never launches the installer.
