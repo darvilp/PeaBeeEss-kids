@@ -2,11 +2,9 @@
 
 An unofficial, personal PBS KIDS video client planned for **Android TV and Google TV**. Open the app in silence, find a show with the remote, and decide what plays next.
 
-**Status** — Research and planning. The [playback investigation](docs/playback-investigation.md) verified short audio and video samples from four episodes on desktop. Android playback still needs a device test. This repository has no APK or Gradle project yet.
+**Status** — Android TV prototype, pending an SDK build and device test. The demo plays two original 16-second HLS clips with English WebVTT captions from local assets. It needs no network access. See [build and device checks](docs/cloud-setup.md) and the separate [desktop playback investigation](docs/playback-investigation.md).
 
-## What to build first
-
-Start with two consecutive episodes of one show. Use Kotlin, Compose for TV and Media3 ExoPlayer with HLS.
+## Demo checklist
 
 1. Launch without previews or audio. Use the D-pad to select an episode and press Play.
 2. Check pause, seeking, captions, resume and Back. Returning to the list should restore focus to the selected episode.
