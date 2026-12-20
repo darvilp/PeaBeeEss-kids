@@ -45,6 +45,39 @@ class TvTest {
         ui.onNodeWithText("Video 10").assertIsDisplayed()
     }
 
+    @Test fun metadataOutagePreservesClassificationAndPlaybackOrder() {
+        val context = ui.activity.applicationContext
+        val db = Room.inMemoryDatabaseBuilder(context, Library::class.java).build()
+        try {
+            runBlocking {
+                val dao = db.dao()
+                val path = KidsApi.program("fiction")
+                val show = Show("fiction", "Fiction", path, "", "", "", api = path)
+                val input = (1..3).map { id ->
+                    Video("pbs-$id", "Story $id", path, show.id, show.title, "fullEpisode", "", "", 60,
+                        0, rank = id, mediaId = id.toString())
+                }
+                val success = PbsGraph(post = {
+                    val results = input.mapIndexed { index, v ->
+                        val type = if (index == 1) "podcast" else "fullEpisode"
+                        """"v$index":{"videoType":"$type","mediaManagerAsset":{
+                          "legacy_tp_media_id":"${v.mediaId}","season_number":1,"episode_number":${3-index}}}"""
+                    }
+                    """{"data":{${results.joinToString(",")}}}"""
+                })
+                dao.merge(success.enrich(show, input), true)
+                val failure = PbsGraph(post = { throw java.io.IOException("offline") })
+                dao.merge(failure.enrich(show, input), true)
+                val stored = dao.series(show.id)
+                assertEquals("podcast", stored[1].kind)
+                assertEquals(listOf("pbs-3", "pbs-1"),
+                    playlist(stored, stored.last(), Rules(full = true), now(), 0).map { it.id })
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun savedProgressSurvivesReopenAndCatalogRefresh() {
         val context = ui.activity.applicationContext
         val name = "catalog-test-only.db"

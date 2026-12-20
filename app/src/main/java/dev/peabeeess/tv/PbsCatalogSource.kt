@@ -66,13 +66,30 @@ object PbsCatalogSource {
             path == "/videos" || path.startsWith("/videos/") || path.startsWith("/sitemap") -> "https://pbskids.org"
             else -> error("Unknown catalog path")
         }
-        val conn = URL(base + path).openConnection() as HttpURLConnection
+        return request(URL(base + path), tag)
+    }
+
+    fun graph(query: String): String {
+        val body = JSONObject().put("query", query).toString().toByteArray()
+        return request(URL("https://graph.services.pbskids.org/graphql"), "", body).text
+            ?: throw IOException("Missing metadata")
+    }
+
+    private fun request(url: URL, tag: String, body: ByteArray? = null): Page {
+        val conn = url.openConnection() as HttpURLConnection
         try {
             conn.instanceFollowRedirects = false
-            conn.connectTimeout = 12000
-            conn.readTimeout = 20000
+            conn.connectTimeout = if (body == null) 12000 else 2500
+            conn.readTimeout = if (body == null) 20000 else 3500
             conn.setRequestProperty("User-Agent", "PeaBeeEss-Kids-TV")
             if (tag.isNotBlank()) conn.setRequestProperty("If-None-Match", tag)
+            if (body != null) {
+                conn.requestMethod = "POST"
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setFixedLengthStreamingMode(body.size)
+                conn.outputStream.use { it.write(body) }
+            }
             when (conn.responseCode) {
                 304 -> return Page(null, tag)
                 404, 410 -> throw Unavailable()
@@ -86,7 +103,7 @@ object PbsCatalogSource {
                     while (true) {
                         val count = reader.read(buffer)
                         if (count < 0) break
-                        require(length + count < 8_000_000)
+                        require(length + count < (if (body == null) 8_000_000 else 512_000))
                         append(buffer, 0, count)
                     }
                 }

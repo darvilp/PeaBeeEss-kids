@@ -40,6 +40,18 @@ data class Video(
         (series.isNotEmpty() || policy.hidden.isEmpty())
 }
 
+// A later REST response (including at Play) may only say "Episode" and
+// omit both numbers. Retain the specific metadata without carrying over URLs,
+// expiration or other availability information.
+fun Video.withKnownMetadata(old: Video?): Video {
+    if (old == null || old.id != id || old.series != series ||
+        (mediaId.isNotEmpty() && old.mediaId.isNotEmpty() && mediaId != old.mediaId)) return this
+    val type = if (episode && path.startsWith("/v2/") && !old.episode && old.kind != "video") old.kind else kind
+    val fill = type == "fullEpisode" && !numbered && old.numbered
+    return copy(kind = type, season = if (fill) old.season else season, number = if (fill) old.number else number,
+        mediaId = mediaId.ifBlank { old.mediaId })
+}
+
 @Fts4(contentEntity = Video::class)
 @Entity
 data class Titles(val words: String)
@@ -79,7 +91,13 @@ fun List<Video>.distinctListings(preferred: String? = null): List<Video> {
         }
         val candidates = media[entry.mediaId].orEmpty() + same
         if (candidates.any { it.id == preferred }) return@filter false
-        !entry.id.startsWith("pbs-") || candidates.none { !it.id.startsWith("pbs-") }
+        // Prefer a numbered edition when the matching website card has no
+        // episode number. Preserve a specific starting ID chosen by the user.
+        if (entry.id.startsWith("pbs-")) {
+            candidates.none { !it.id.startsWith("pbs-") && (it.numbered || !entry.numbered) }
+        } else {
+            entry.numbered || candidates.none { it.id.startsWith("pbs-") && it.numbered }
+        }
     }
 }
 
@@ -149,8 +167,9 @@ abstract class LibraryDao {
             save(chunk.map { fresh ->
                 val prev = old[fresh.id] ?: return@map fresh
                 val rank = if (replaceOrder) fresh.rank else prev.rank
-                if (prev.checked != 0L && prev.expires > now()) prev.copy(rank = rank, mediaId = fresh.mediaId.ifBlank { prev.mediaId })
+                if (prev.checked != 0L && prev.expires > now()) prev.copy(rank = rank).withKnownMetadata(fresh)
                 else fresh.copy(rank = rank, expires = if (fresh.expires == Long.MAX_VALUE) prev.expires else fresh.expires)
+                    .withKnownMetadata(prev)
             })
         }
     }

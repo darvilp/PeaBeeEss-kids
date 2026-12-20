@@ -32,11 +32,13 @@ val Preferences.rules get() = Rules(this[Options.full] == true, this[Options.hid
     Edition.entries.firstOrNull { it.name == this[Options.edition] } ?: Edition.All)
 fun now() = System.currentTimeMillis()
 private const val DAY = 86_400_000L
+private const val PROGRAM_VERSION = "metadata-1"
 
 class Catalog(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, Library::class.java, "library.db").build()
     val dao = db.dao()
     private val store = app.store
+    private val graph = PbsGraph()
     var prefs by mutableStateOf<Preferences?>(null)
         private set
     val rules get() = prefs?.rules ?: Rules()
@@ -117,11 +119,30 @@ class Catalog(app: Application) : AndroidViewModel(app) {
         null
     }
 
+    private fun Sync?.currentProgram() =
+        this != null && now() - updated < DAY && (tag == PROGRAM_VERSION || !graph.available)
+
+    private suspend fun saveProgram(show: Show, entries: List<Video>, fromCache: Boolean = false) {
+        val rows = withContext(Dispatchers.IO) { graph.enrich(show, entries) }
+        val changed = if (fromCache) rows.filterIndexed { i, row -> row != entries[i] } else rows
+        if (changed.isEmpty()) return
+        dao.merge(changed, true)
+        // A favorite or unfinished video may have been classified more precisely.
+        val byId = changed.associateBy { it.id }
+        saved = saved.map { byId[it.id]?.withKnownMetadata(it) ?: it }
+    }
+
     // The API owns program order. Match the website's richer metadata by legacy media ID.
     suspend fun load(show: Show, force: Boolean = false) {
         locks.getOrPut(show.id) { Mutex() }.withLock {
             val old = dao.sync(show.key)
-            if (!force && old != null && now() - old.updated < DAY) return
+            if (!force && old.currentProgram()) return
+            if (!force && old != null && now() - old.updated < DAY) {
+                // Upgrade the v1.0 cache without downloading all the program pages again.
+                saveProgram(show, dao.series(show.id), fromCache = true)
+                if (graph.available) dao.stamp(old.copy(tag = PROGRAM_VERSION))
+                return
+            }
             val all = shows.ifEmpty { dao.all() }
             val api = if (show.api.isBlank()) null else optional {
                 val page = fetch(show.api)
@@ -138,17 +159,18 @@ class Catalog(app: Application) : AndroidViewModel(app) {
             val matching = (originals + known).distinctBy { it.id }.filter { it.series == show.id }
             val entries = KidsApi.combine(apiRows.filter { it.series == show.id }, matching)
             if (entries.isEmpty()) dao.collection(show.id, originals.ifEmpty { apiRows })
-            else dao.merge(entries, true)
+            else saveProgram(show, entries)
             val description = api?.description.orEmpty().ifBlank { web?.description.orEmpty() }
             if (description.isNotBlank()) dao.saveShows(listOf(show.copy(description = description)))
-            dao.stamp(Sync(show.key, now(), ""))
+            dao.stamp(Sync(show.key, now(), if (graph.available) PROGRAM_VERSION else ""))
         }
     }
 
     suspend fun details(video: Video, fresh: Boolean = false): Resolved {
-        if (!fresh && video.path.startsWith("/v2/")) return Resolved(video, null)
+        val stored = dao.video(video.id) ?: video
+        if (!fresh && video.path.startsWith("/v2/")) return Resolved(stored, null)
         if (video.series == "demo") return Resolved(video, null)
-        if (!fresh && now() - video.checked < DAY) return Resolved(video, null)
+        if (!fresh && now() - stored.checked < DAY) return Resolved(stored, null)
         val resolved = try {
             val page = fetch(video.path)
             if (video.path.startsWith("/v2/")) {
@@ -159,8 +181,9 @@ class Catalog(app: Application) : AndroidViewModel(app) {
         } catch (_: Unavailable) {
             Resolved(video.copy(expires = now(), checked = now()), null)
         }
-        dao.save(listOf(resolved.video))
-        return resolved
+        val current = resolved.video.withKnownMetadata(stored)
+        dao.save(listOf(current))
+        return resolved.copy(video = current)
     }
 
     private suspend fun awaitIdle() {
@@ -220,7 +243,7 @@ class Catalog(app: Application) : AndroidViewModel(app) {
                     progress = "Indexing shows   ${i + 1} / ${list.size}"
                     try {
                         val old = dao.sync(show.key)
-                        if (force || old == null || now() - old.updated >= DAY) {
+                        if (force || !old.currentProgram()) {
                             delay(750)
                             load(show, force)
                         }

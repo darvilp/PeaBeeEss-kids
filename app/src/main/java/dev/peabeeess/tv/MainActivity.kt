@@ -207,7 +207,7 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
                     failed = true
                 }
                 loading = false
-                val missing = data.filter { it.path.startsWith("/videos/") && it.series == show.id && it.episode && now() - it.checked > 86_400_000L }
+                val missing = data.filter { it.path.startsWith("/videos/") && it.series == show.id && it.episode && !it.numbered && now() - it.checked > 86_400_000L }
                 for (entry in missing) {
                     if (!model.visible) break
                     delay(1200)
@@ -235,10 +235,11 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
             if (failed) retry("Couldn’t refresh this show") { retry++ }
             val groups = linkedMapOf<String, List<Video>>()
             if (episodes.isNotEmpty()) groups["Episodes"] = episodes
-            if (!mixed) episodes.filter { it.numbered }.groupBy { it.season }.toSortedMap().forEach { (s, v) -> groups["Season $s"] = v }
             all.filterNot { it.episode }.groupBy { when(it.kind) {
-                "movie" -> "Movies"; "short" -> "Shorts"; "music" -> "Music"; else -> "Clips"
+                "movie" -> "Movies"; "short" -> "Shorts"; "music" -> "Music"
+                "podcast" -> "Podcasts"; else -> "Clips"
             } }.forEach { (type, list) -> groups[type] = list }
+            if (!mixed) episodes.filter { it.numbered }.groupBy { it.season }.toSortedMap().forEach { (s, v) -> groups["Season $s"] = v }
             val name = route.filter.takeIf { it in groups } ?: groups.keys.firstOrNull()
             rows += Strip("groups", listOf(filter) + groups.keys.map { group -> Tile(group, chosen = group == name) { route.filter = group } })
             if (groups.isNotEmpty()) {
@@ -339,7 +340,8 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
             if (words.isEmpty() && rules.edition == Edition.Signed) grid("American Sign Language", signed.map { videoTile(it) })
             if (words.isNotEmpty()) {
                 grid("Episodes", recent(results).filter { it.episode }.map { videoTile(it) })
-                grid("Movies & other videos", recent(results).filterNot { it.episode }.map { videoTile(it) })
+                grid("Podcasts", recent(results).filter { it.kind == "podcast" }.map { videoTile(it) })
+                grid("Movies & other videos", recent(results).filterNot { it.episode || it.kind == "podcast" }.map { videoTile(it) })
                 if (results.isEmpty() && matches.isEmpty()) rows += Strip("empty", listOf(Tile("Clear search") { route.query = "" }),
                     if (searching) "Looking for titles…" else if (status.isEmpty()) "No matches" else "No matches in indexed titles yet")
             }

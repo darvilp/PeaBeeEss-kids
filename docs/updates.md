@@ -3,7 +3,7 @@
 The updater is available in Settings. Install the first build directly using the same signing key as any existing installation. If you have multiple devices connected, set `ANDROID_SERIAL` to the TV shown by `adb devices`.
 
 ```sh
-adb install -r PeaBeeEss-Kids-TV-1.0.0.apk
+adb install -r PeaBeeEss-Kids-TV-1.1.0.apk
 ```
 
 ## Connect this private repository
@@ -26,7 +26,7 @@ After setup the app checks at launch at most once every 24 hours. The button let
 
 ## Prepare a compatible release
 
-- Increment both `versionCode` and `versionName` in `app/build.gradle.kts`. Use numeric versions such as `1.0.1`. Run `./gradlew testDebugUnitTest assembleDebug`.
+- Increment both `versionCode` and `versionName` in `app/build.gradle.kts`. Use numeric versions such as `1.1.1`. Run `./gradlew testDebugUnitTest assembleDebug`.
 - Keep the package ID `dev.peabeeess.tv` and use the **same signing key** as the installed build. A fresh debug keystore on another computer or CI runner usually produces an incompatible signature. Preserve the existing key securely outside Git. Check the signing certificate with `apksigner verify --print-certs`.
-- Publish a stable release on the private repository, mark it latest, and use the matching tag, for example `v1.0.1`. Attach exactly one universal APK up to 128 MiB. Keep tokens and playback files out of release assets.
+- Publish a stable release on the private repository, mark it latest, and use the matching tag, for example `v1.1.1`. Attach exactly one universal APK up to 128 MiB. Keep tokens and playback files out of release assets.
 - The app checks the download length, GitHub SHA-256 digest when supplied, package ID, version name, increasing version code and signing certificate. Drafts and prereleases are excluded. A failed check never launches the installer.

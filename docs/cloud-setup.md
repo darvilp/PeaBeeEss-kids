@@ -31,7 +31,7 @@ adb shell am instrument -w dev.peabeeess.tv.test/androidx.test.runner.AndroidJUn
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n dev.peabeeess.tv/.MainActivity
 ```
 
-The instrumentation APK is only needed to run the tests. The tests use their own database and an isolated Compose activity.
+The instrumentation APK is only needed to run the tests. The tests use their own databases and an isolated Compose activity. A synthetic program refresh simulates GraphQL success followed by an outage and checks the stored types and playback order.
 
 1. Verify silent launch, focus visibility, Browse letter jumps and Search with the TV keyboard. Open a result, then press Back and verify the same card stays highlighted.
 2. From Settings, choose Offline playback test. With autoplay on and All remaining selected, check both local clips, CC, pause, seek, Next and the final stop. Try canceling the countdown and turning autoplay off. The local clips do not require PBS.
@@ -40,7 +40,7 @@ The instrumentation APK is only needed to run the tests. The tests use their own
 5. Verify a hidden show disappears from the catalog, search and library. Check the full-episodes switch, optional PIN and watch-history confirmation. Restore the household settings when done.
 6. On a physical TV, check launcher visibility, remote navigation, overscan, captions, hardware decoding, audio and A/V sync throughout two full episodes. Test a consented update with the same signer using [the updater guide](updates.md).
 
-The client reads the public PBS KIDS home and program feeds, video pages and sitemaps. Playback requires current public availability in a supported region. Examples of hosts include `content.services.pbskids.org`, `pbskids.org`, `image.pbs.org`, `urs.pbs.org` and `kids.pbs-video.pbs.org`. No separate playback file is required.
+The client reads the public PBS KIDS home and program feeds, video pages and sitemaps. It can also request episode numbers and video types from `graph.services.pbskids.org`. The catalog remains usable if that host is unavailable. Playback requires current public availability in a supported region. Examples of hosts include `content.services.pbskids.org`, `pbskids.org`, `image.pbs.org`, `urs.pbs.org` and `kids.pbs-video.pbs.org`. No separate playback file is required.
 
 ## Cloud emulator observations
 
