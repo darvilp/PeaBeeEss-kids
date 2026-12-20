@@ -20,5 +20,6 @@ local.properties
 *.keystore
 keystore.properties
 
-# Private live playback smoke test
+# Device-only inputs
 playback.tsv
+github-token

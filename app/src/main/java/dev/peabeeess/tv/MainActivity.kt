@@ -48,6 +48,7 @@ private fun Episode.mediaItem(): MediaItem {
 
 @UnstableApi
 class MainActivity : ComponentActivity() {
+    private val updates = Updates(this)
     private var library = catalog
     private var queue by mutableStateOf<Queue?>(null)
     private var selected by mutableStateOf(catalog.first())
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 }
                 .onFailure { notice = "Invalid or expired sample. Showing local demos." }
         }
+        updates.check(automatic = true)
         setContent {
             MaterialTheme(colorScheme = androidx.tv.material3.darkColorScheme()) {
                 Box(Modifier.fillMaxSize().background(Color(0xff10182b)).padding(32.dp)) {
@@ -119,7 +121,12 @@ class MainActivity : ComponentActivity() {
             ) {
                 Text(if (autoplay) "Autoplay on" else "Autoplay off")
             }
-            Text(notice, color = Color.White)
+            if (notice.isNotEmpty()) Text(notice, color = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(onClick = updates::onSelect) { Text(updates.label) }
+                Text("v${BuildConfig.VERSION_NAME}", color = Color.LightGray)
+            }
+            if (updates.message.isNotEmpty()) Text(updates.message, color = Color.White)
         }
         LaunchedEffect(Unit) { focus.requestFocus() }
     }
