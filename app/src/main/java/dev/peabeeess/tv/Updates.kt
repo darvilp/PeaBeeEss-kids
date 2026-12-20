@@ -66,7 +66,6 @@ internal class Updates(private val activity: ComponentActivity) {
     private fun client(): GitHubReleases {
         val token = tokenFile.takeIf { it.isFile }?.readText()?.trim()
         if (token.isNullOrEmpty()) throw UpdateError("Private repository. Set up read-only GitHub access with ADB.")
-        if (!token.matches(Regex("[A-Za-z0-9_]+"))) throw UpdateError("Invalid GitHub token format.")
         return GitHubReleases(token)
     }
 

@@ -104,9 +104,9 @@ private fun Art(show: Show, modifier: Modifier) {
 }
 
 @Composable
-fun Pill(tile: Tile, focus: Boolean, setting: Boolean = false) {
+fun Pill(tile: Tile, focus: Boolean, setting: Boolean = false, modifier: Modifier = Modifier) {
     val bg = if (focus) Mint else if (tile.chosen) Color(0xFF385A71) else Slate
-    Box(Modifier.then(if (setting) Modifier.width(600.dp) else Modifier)
+    Box(modifier.then(if (setting) Modifier.width(600.dp) else Modifier)
         .height(if (setting) 47.dp else 38.dp).clip(RoundedCornerShape(if (setting) 12.dp else 22.dp))
         .background(bg).clickable(onClick = tile.action).padding(horizontal = if (tile.title.length == 1) 13.dp else 18.dp)
         .semantics { selected = focus }, contentAlignment = Alignment.CenterStart) {

@@ -3,6 +3,7 @@ package dev.peabeeess.tv
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
@@ -17,6 +18,28 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TvTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun remoteEditionPickerStartsOnSavedChoiceAndConfirmsWithCenter() {
+        var selection by mutableStateOf(Edition.Signed)
+        var open by mutableStateOf(true)
+        ui.setContent {
+            MaterialTheme {
+                if (open) EditionPicker(selection, { open = false }) { selection = it }
+            }
+        }
+        ui.waitUntilExactlyOneExists(hasText("ASL only", substring = true) and isFocused(), 5_000)
+        val signed = ui.onNodeWithText("ASL only", substring = true)
+        signed.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        ui.onNodeWithText("Hide ASL").assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+        ui.runOnIdle {
+            assertEquals(Edition.Standard, selection)
+            assertFalse(open)
+            open = true
+        }
+        ui.waitUntilExactlyOneExists(hasText("Hide ASL", substring = true) and isFocused(), 5_000)
+        ui.onNodeWithText("Hide ASL", substring = true).assertIsFocused()
+    }
 
     @Test fun remoteSearchDetailsReturnAndRetry() {
         val results = Route(Tab.Search)

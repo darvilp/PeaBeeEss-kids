@@ -15,12 +15,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.MaterialTheme
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<Catalog>()
@@ -105,8 +109,41 @@ private fun Input(prompt: Prompt, close: () -> Unit) {
 }
 
 @Composable
+internal fun EditionPicker(selected: Edition, close: () -> Unit, choose: (Edition) -> Unit) {
+    Dialog(onDismissRequest = close) {
+        val initial = remember { FocusRequester() }
+        var focus by remember { mutableStateOf(selected) }
+        Column(Modifier.width(340.dp).background(Night, RoundedCornerShape(20.dp)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Label("American Sign Language", 19, bold = true)
+            Label("Applies across this TV", 14, Frost)
+            Edition.entries.forEach { edition ->
+                val active = edition == selected
+                val tile = Tile(edition.title + if (active) "    ✓" else "", chosen = active) {
+                    choose(edition)
+                    close()
+                }
+                Pill(tile, focus == edition, setting = true,
+                    modifier = (if (active) Modifier.focusRequester(initial) else Modifier)
+                        .onFocusChanged { if (it.isFocused) focus = edition })
+            }
+        }
+        val window = LocalWindowInfo.current
+        val input = LocalInputModeManager.current
+        LaunchedEffect(window) {
+            // A TV can still be in touch mode after returning from Android's package installer.
+            snapshotFlow { window.isWindowFocused }.first { it }
+            input.requestInputMode(InputMode.Keyboard)
+            initial.requestFocus()
+        }
+    }
+}
+
+@Composable
 internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, keys: ((Int) -> Boolean) -> Unit) {
-    val roots = remember { Tab.entries.associateWith { Route(it) } }
+    val roots = remember {
+        Tab.entries.associateWith { Route(it) }.also { it.getValue(Tab.Browse).row = "/0" }
+    }
     var stack by remember { mutableStateOf(listOf(roots.getValue(Tab.Home))) }
     val route = stack.last()
     var menu by remember { mutableStateOf<Tab?>(null) }
@@ -119,7 +156,11 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
     val signed = model.signed.filter { it.allowed(rules, now()) }
     val signedShows = signed.map { it.series }.toSet()
     val shows = model.shows.filter { it.id !in rules.hidden && (rules.edition != Edition.Signed || it.id in signedShows) }
-    val filter = Tile(if (rules.edition == Edition.All) "ASL   ·   All videos" else rules.edition.title, "asl", chosen = rules.edition != Edition.All) { model.cycleEdition() }
+    var pickingEdition by remember { mutableStateOf(false) }
+    val filtered = rules.edition != Edition.All
+    val filter = Tile(if (filtered) "Filters   ·   ${rules.edition.title}" else "Filters", "asl", chosen = filtered) {
+        pickingEdition = true
+    }
     val saved = model.saved.filter { it.allowed(rules, now()) }
     fun open(page: Route) { stack = stack + page; menu = null; notice = "" }
     fun select(tab: Tab) {
@@ -239,9 +280,11 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
                 "movie" -> "Movies"; "short" -> "Shorts"; "music" -> "Music"
                 "podcast" -> "Podcasts"; else -> "Clips"
             } }.forEach { (type, list) -> groups[type] = list }
+            val filterIndex = groups.size
             if (!mixed) episodes.filter { it.numbered }.groupBy { it.season }.toSortedMap().forEach { (s, v) -> groups["Season $s"] = v }
             val name = route.filter.takeIf { it in groups } ?: groups.keys.firstOrNull()
-            rows += Strip("groups", listOf(filter) + groups.keys.map { group -> Tile(group, chosen = group == name) { route.filter = group } })
+            val tabs = groups.keys.map { group -> Tile(group, chosen = group == name) { route.filter = group } }
+            rows += Strip("groups", tabs.take(filterIndex) + filter + tabs.drop(filterIndex))
             if (groups.isNotEmpty()) {
                 grid("", groups[name].orEmpty().map { videoTile(it) })
             } else if (!loading && !failed) status = "No matching videos available"
@@ -289,9 +332,15 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
             title = "PeaBeeEss Kids"
             val new = if (rules.edition == Edition.Signed) signed.filter { it.episode } else recent(model.recent)
             val first = recent(model.featured).firstOrNull() ?: new.firstOrNull()
-            if (first != null) rows += Strip("featured", listOf(Tile("▶  Play now") { play(first) },
-                Tile("Details") { details(first) }, filter), hero = Hero("FEATURED    /    ${first.show}" + if (first.signed) "   ·   ASL" else "", first.title, first.summary, first.art))
-            else rows += Strip("versions", listOf(filter))
+            if (first != null) {
+                val actions = buildList {
+                    add(Tile("▶  Play now") { play(first) })
+                    add(Tile("Details") { details(first) })
+                    if (filtered) add(filter)
+                }
+                rows += Strip("featured", actions, hero = Hero("FEATURED    /    ${first.show}" +
+                    if (first.signed) "   ·   ASL" else "", first.title, first.summary, first.art))
+            } else if (filtered) rows += Strip("versions", listOf(filter))
             shelf("Continue Watching", resume.map { videoTile(it, true) })
             var next by remember { mutableStateOf(emptyList<Video>()) }
             LaunchedEffect(saved, rules) {
@@ -306,7 +355,7 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
             shelf("Recently Added", new.take(24).map { videoTile(it) })
             shelf("Movies", (if (rules.edition == Edition.Signed) signed.filter { it.kind == "movie" } else recent(model.movies)).take(20).map { videoTile(it) })
             if (rules.edition != Edition.Standard) shelf("American Sign Language", signed.take(30).map { videoTile(it) })
-            if (rows.size == 1 && first == null && model.progress.isEmpty()) {
+            if (rows.all { it.name == "versions" } && model.progress.isEmpty()) {
                 retry(if (rules.edition == Edition.Signed) "No signed videos loaded yet" else "Couldn’t load the catalog") { model.refresh(true) }
             }
         }
@@ -362,5 +411,8 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
         }
     }
     key(route) { TvLayout(route, rows, title, notice.ifEmpty { status }, menu, ::select, { menu = it }, keys) }
+    if (pickingEdition) EditionPicker(rules.edition, { pickingEdition = false }) { edition ->
+        model.change { it[Options.edition] = edition.name }
+    }
     prompt?.let { key(it) { Input(it) { prompt = null } } }
 }

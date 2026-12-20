@@ -31,11 +31,11 @@ adb shell am instrument -w dev.peabeeess.tv.test/androidx.test.runner.AndroidJUn
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n dev.peabeeess.tv/.MainActivity
 ```
 
-The instrumentation APK is only needed to run the tests. The tests use their own databases and an isolated Compose activity. A synthetic program refresh simulates GraphQL success followed by an outage and checks the stored types and playback order.
+The instrumentation APK is only needed to run the tests. The tests use their own databases and an isolated Compose activity. A synthetic program refresh simulates GraphQL success followed by an outage and checks the stored types and playback order. The filter test uses remote keys to change the saved edition and checks focus when the dialog reopens.
 
 1. Verify silent launch, focus visibility, Browse letter jumps and Search with the TV keyboard. Open a result, then press Back and verify the same card stays highlighted.
 2. From Settings, choose Offline playback test. With autoplay on and All remaining selected, check both local clips, CC, pause, seek, Next and the final stop. Try canceling the countdown and turning autoplay off. The local clips do not require PBS.
-3. Where permitted, search for an available pair of standard and ASL episodes. Check each filter, reopen the app, try the alternate edition shortcut in All videos and confirm that Next stays in the chosen edition.
+3. Open Browse, press Up to reach Filters and check all three choices. Check that Home shows the filter only when a restriction is active. Reopen the app to verify persistence. Where available, try the alternate edition shortcut in All videos and confirm that Next stays in the chosen edition.
 4. Play a public full episode, try audio and captions, seek near the end and check the five-second countdown and transition. Press Home to check background pause. Verify resume and favorite persistence after relaunch. Interrupt connectivity to check Retry and Back.
 5. Verify a hidden show disappears from the catalog, search and library. Check the full-episodes switch, optional PIN and watch-history confirmation. Restore the household settings when done.
 6. On a physical TV, check launcher visibility, remote navigation, overscan, captions, hardware decoding, audio and A/V sync throughout two full episodes. Test a consented update with the same signer using [the updater guide](updates.md).
@@ -51,4 +51,12 @@ ANDROID_I_WANT_MY_TCG=yes emulator -avd PeaBeeTV25 -no-window -no-snapshot -no-a
   -gpu swiftshader -memory 2048 -accel off -cores 2 -feature -Wifi -qemu -cpu Nehalem
 ```
 
-The cloud test used a temporary emulator system overlay for the environment proxy CA. No such CA ships in the APK. The emulator played both synthetic clips, sampled an API-listed video and a signed episode, displayed captions and advanced from one Sesame Street episode to the next after seeking near the end. Browse, search, filtering, resume and favorites were exercised through the TV interface. Software emulation was slow and sound was disabled. Physical hardware, full-length viewing and installation through Android's system updater still need testing.
+The cloud test used a temporary emulator system overlay for the environment proxy CA. No such CA ships in the APK. The emulator played both synthetic clips, sampled an API-listed video and a signed episode, displayed captions and advanced from one Sesame Street episode to the next after seeking near the end. Browse, search, filtering, resume and favorites were exercised through the TV interface. Software emulation was slow and sound was disabled. Physical hardware and full-length viewing still need testing.
+
+## Private update check
+
+In the [private emulator run](https://github.com/darvilp/PeaBeeEss-kids/actions/runs/50675850382) on Android TV API 30, the published v1.0.0 displayed setup instructions without a token and reported invalid access when given a deliberately invalid test credential through the ADB helper. A short-lived, read-only GitHub Actions token contained characters that the published client rejected locally.
+
+The authenticated test used a v1.0.0 build from `0221a30` with only its allowed token characters extended to include dots and hyphens. It checked the real private release, downloaded and verified the APK, then opened Android’s per-app installation controls. Back returned to the launcher on this emulator. Reopening Settings and repeating Check, Download and Install brought up Android’s confirmation dialog. Android installed the published v1.1.0. Its installed SHA-256 matched the GitHub asset. After choosing Done and relaunching with the Leanback intent, the synthetic favorite, 12-second progress record and Autoplay preference survived. The published v1.1.0 rejected the same Actions token. The v1.1.1 review build accepted it and correctly found no newer stable release.
+
+For a physical TV check, start with the unmodified v1.0.0, provision a fine-grained token using [the updater guide](updates.md), then check, download, install and reopen. Confirm the installed version, a saved favorite, playback progress and a second update check. The Actions test did not use a personal token.

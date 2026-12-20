@@ -16,6 +16,16 @@ class GitHubReleasesTest {
     private fun metadata(tag: String, assets: String = apk) =
         JSONObject("""{"tag_name":"$tag","draft":false,"prerelease":false,"assets":[$assets]}""")
 
+    @Test fun acceptsPersonalAndInstallationTokensButRejectsUnsafeHeaders() {
+        for (token in listOf("github_pat_test_123", "ghs_123_head.payload-test.sig_123")) {
+            val client = GitHubReleases(token) { url -> Reply(url, 200, metadata("v1.0.0").toString()) }
+            assertNull(client.check("1.0.0"))
+        }
+        for (token in listOf("", "two words", "first\r\nsecond", "a\u0000b")) {
+            assertThrows(UpdateError::class.java) { GitHubReleases(token) }
+        }
+    }
+
     @Test fun comparesNumericVersionsAndSkipsOldBuilds() {
         assertEquals("0.10.0", releaseFor(metadata("v0.10.0"), "0.9")!!.version)
         assertNull(releaseFor(metadata("v1.2"), "1.2.0"))

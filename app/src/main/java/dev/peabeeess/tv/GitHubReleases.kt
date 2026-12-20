@@ -60,6 +60,13 @@ internal class GitHubReleases(
     private val token: String?,
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
+    init {
+        // GitHub App installation tokens can contain dot-separated, base64url-encoded segments.
+        if (token != null && !token.matches(Regex("[A-Za-z0-9_.-]+"))) {
+            throw UpdateError("Invalid GitHub token format.")
+        }
+    }
+
     fun check(installed: String): Release? {
         val body = request(URL("$RELEASES/latest"), allowMissing = true) { it.jsonText() }
         if (body == null) {
