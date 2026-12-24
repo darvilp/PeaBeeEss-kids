@@ -131,7 +131,15 @@ fun Player(model: Catalog, video: Video, restart: Boolean, activity: MainActivit
             val item = resolved.video
             if ((!demo && !item.allowed(model.rules, now())) || (!demo && resolved.stream == null) ||
                 (index > 0 && (item.series != items.first().series || item.signed != items.first().signed || !item.episode))) {
-                if (index > 0 && index < items.lastIndex) step() else exit("Video unavailable")
+                when {
+                    index == 0 -> {
+                        busy = false
+                        focus = 0
+                        message = "This video isn’t available on PBS KIDS right now."
+                    }
+                    index < items.lastIndex -> step()
+                    else -> exit("Video unavailable")
+                }
                 return@LaunchedEffect
             }
             if (index == 0) {

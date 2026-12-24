@@ -41,6 +41,23 @@ class CatalogTest {
         assertThrows(IllegalArgumentException::class.java) { PlaybackResolver.parse(watch(clear), two, 1) }
     }
 
+    @Test fun acceptsOnlyPbsHlsRedirectsIncludingTheShortForm() {
+        val clear = """"drm_enabled":false,"""
+        val short = "https://urs.pbs.org/redirect/a_b-1/"
+        assertEquals(short, PlaybackResolver.parse(watch(clear, short), one, 1).stream)
+        assertNull(PlaybackResolver.parse(watch(clear, short), one, 10000).stream)
+        assertNull(PlaybackResolver.parse(watch(""""drm_enabled":true,""", short), one, 1).stream)
+        for (url in listOf(short.replace("https:", "http:"), short + "p/other/",
+            short.replace("a_b-1", ".."), short.replace("a_b-1", "x%2Fy"),
+            short.replace("org/", "org@other.example/"), short + "?url=other")) {
+            assertNull(PlaybackResolver.parse(watch(clear, url), one, 1).stream)
+        }
+        for (key in listOf("fairplay_license", "widevine_license")) {
+            val protected = watch(clear, short).replace("\"profile\"", "\"$key\":\"restricted\",\"profile\"")
+            assertNull(PlaybackResolver.parse(protected, one, 1).stream)
+        }
+    }
+
     @Test fun sitemapAddsUnclassifiedTitlesWithoutStreams() {
         val xml = """<urlset xmlns:video="urn:test"><url><video:video>
             <video:title><![CDATA[Day & Night]]></video:title><video:live>no</video:live>
@@ -114,6 +131,10 @@ class CatalogTest {
         val result = KidsApi.parse(data, path, shows, 0).videos.single()
         assertEquals(1767243600000L, result.video.expires)
         assertEquals(stream, result.stream)
+        val short = stream.removeSuffix("p/pbs-kids/")
+        val shortListing = data.replace(stream, short)
+        assertEquals(short, KidsApi.parse(shortListing, path, shows, 0).videos.single().stream)
+        assertNull(KidsApi.parse(shortListing.replace("null","true"), path, shows, 0).videos.single().stream)
         assertEquals("a", result.video.series)
         assertNull(KidsApi.parse(data.replace("null","true"), path, shows, 0).videos.single().stream)
         assertNull(KidsApi.parse(data, path, shows, Long.MAX_VALUE).videos.single().stream)

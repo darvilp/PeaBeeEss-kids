@@ -15,6 +15,14 @@ I inspected the public website without signing in. I followed the HLS links supp
 
 The four episode records indicated DRM was off. The streams tested had no HLS key tags. The manifests also advertised Spanish and English audio description. Track availability may vary. This was a short desktop decode test. Full-length playback, seeking, track changes, TV hardware decoding and transitions between episodes still need a device test. Live TV is outside this test.
 
+## Playback returning to selection in v1.1.1
+
+On Android TV, opening the featured *Weather Hunters* episode “Christmas in Africa” and selecting Play returned to the details page. The player was released before it prepared a stream. The app process stayed alive. PBS had supplied an HTTPS HLS redirect with path `/redirect/{id}/`. The resolver required the longer `/redirect/{id}/p/pbs-kids/` path even though PBS served a working playlist at the shorter address.
+
+Version 1.1.2 accepts either path on `urs.pbs.org` for both program API records and watch pages. It sends the address as supplied. The existing checks for DRM, expiration and content identity still apply. A manually selected unavailable item stays on the player with Retry and Go back. Automatic advance still skips unavailable entries.
+
+The same Details → Play sequence on the upgraded emulator showed moving video, captions and saved progress. Next started episode 27, “Corky’s Weird Rainforest Mystery”. Back returned to the original details page with Resume available. The unit tests use synthetic URLs so they do not depend on these episodes staying in rotation.
+
 ## Delivery and catalog
 
 1. The [video homepage](https://pbskids.org/videos) and show pages embed structured JSON in the HTML. The show data includes show and video IDs, titles, descriptions, duration and video type. A search index can separate full episodes from shorts, music and clips. Store favorites by ID on the TV.

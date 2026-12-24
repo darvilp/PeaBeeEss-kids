@@ -3,7 +3,7 @@
 The updater is available in Settings. Install the first build directly using the same signing key as any existing installation. If you have multiple devices connected, set `ANDROID_SERIAL` to the TV shown by `adb devices`.
 
 ```sh
-adb install -r PeaBeeEss-Kids-TV-1.1.0.apk
+adb install -r PeaBeeEss-Kids-TV-1.1.2.apk
 ```
 
 ## Connect this private repository

@@ -6,7 +6,6 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URI
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -166,6 +165,11 @@ object PbsCatalogSource {
 }
 
 object PlaybackResolver {
+    // PBS supplies both formats. Pass the exact URL through to preserve its access checks.
+    private val redirect = Regex("https://urs[.]pbs[.]org/redirect/[a-zA-Z0-9_-]+/(?:p/pbs-kids/)?")
+
+    fun isRedirect(url: String) = redirect.matches(url)
+
     fun parse(html: String, previous: Video, now: Long): Resolved {
         val item = props(html).getJSONObject("videoData")
         val fresh = item.video(previous.rank) ?: throw Unavailable()
@@ -179,9 +183,7 @@ object PlaybackResolver {
             if (!file.str("profile").startsWith("hls-") || file.str("widevine_license").isNotBlank() ||
                 file.str("fairplay_license").isNotBlank()) continue
             val url = file.str("url")
-            val uri = runCatching { URI(url) }.getOrNull() ?: continue
-            if (uri.scheme == "https" && uri.rawAuthority == "urs.pbs.org" &&
-                uri.path.startsWith("/redirect/") && uri.path.endsWith("/p/pbs-kids/")) return Resolved(video, url)
+            if (isRedirect(url)) return Resolved(video, url)
         }
         return Resolved(video, null)
     }

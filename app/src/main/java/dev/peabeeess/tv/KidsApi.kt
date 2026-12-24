@@ -68,7 +68,7 @@ object KidsApi {
             val drm = v.optJSONObject("drm")
             val stream = v.str("URI").takeIf { uri ->
                 end > now && drm != null && drm.keys().asSequence().all { drm.str(it).isBlank() } &&
-                    uri.matches(Regex("https://urs[.]pbs[.]org/redirect/[a-zA-Z0-9_-]+/p/pbs-kids/"))
+                    PlaybackResolver.isRedirect(uri)
             }
             Resolved(video, stream)
         }.distinctBy { it.video.id }

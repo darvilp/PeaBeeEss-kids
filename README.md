@@ -7,7 +7,7 @@ A personal, unofficial on-demand PBS KIDS client for Android TV and Google TV. B
 Download the universal debug APK from the [private releases page](https://github.com/darvilp/PeaBeeEss-kids/releases/latest) and install it on a trusted Android TV device running Android 6 or later.
 
 ```sh
-adb install -r PeaBeeEss-Kids-TV-1.1.0.apk
+adb install -r PeaBeeEss-Kids-TV-1.1.2.apk
 ```
 
 The APK uses the same debug signing certificate as the original demo. The optional [GitHub updater](docs/updates.md) needs read-only access to this private repository. No credentials are bundled in the app.
