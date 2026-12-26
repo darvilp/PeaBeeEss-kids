@@ -7,7 +7,7 @@ A personal, unofficial on-demand PBS KIDS client for Android TV and Google TV. B
 Download the universal debug APK from the [private releases page](https://github.com/darvilp/PeaBeeEss-kids/releases/latest) and install it on a trusted Android TV device running Android 6 or later.
 
 ```sh
-adb install -r PeaBeeEss-Kids-TV-1.1.2.apk
+adb install -r PeaBeeEss-Kids-TV-1.2.0.apk
 ```
 
 The APK uses the same debug signing certificate as the original demo. The optional [GitHub updater](docs/updates.md) needs read-only access to this private repository. No credentials are bundled in the app.
@@ -19,8 +19,10 @@ The APK uses the same debug signing certificate as the original demo. The option
 - **Filters** on Browse, Search and show pages lets you choose **All videos**, **ASL only** or **Hide ASL** for this TV. Home shows a filter button only while a filter is active. You can also cycle through the options in **Settings → ASL filter**. With All videos selected, a matching alternate edition has a shortcut on the video details page. A yellow badge identifies signed videos. Captions are separate.
 - **My Library** holds favorite shows and videos, unfinished videos and watch history. Resume, start over or mark a video watched from its details.
 - **Playback** uses Select to play or pause. Press Up and then Left or Right on the timeline to jump by minutes. The control bar has shorter seeks, caption and audio preferences, Next when available, and Stop. Language and audio description availability depends on the stream.
-- **Autoplay** continues through the remaining full episodes of the same show and edition. It uses numeric season and episode order if all numbers are available, otherwise PBS listing order. Cancel the five-second countdown or choose Play now. The list ends without wrapping. Movies, podcasts and clips play individually.
-- **Settings** lets parents hide shows, require full episodes and protect Settings with a four-digit PIN. Autoplay defaults to all remaining episodes. You can turn it off or choose one, two or three episodes including the selected one. Clearing history leaves favorites intact.
+- **Settings → Playback → Episode order** defaults to season and episode number. Episodes missing either number follow in PBS order. Choose **PBS order** to follow the program listing throughout. The show's episode list, Next, autoplay and Home's Next Up use this choice.
+- **Loop episodes** is on by default. After the last full episode, Next and autoplay return to the first available episode of the same show and edition. A single episode repeats. Turn looping off to stop at the last episode. Movies, podcasts and clips play individually.
+- **Autoplay** offers five seconds to cancel or play now. Turn it off to advance only by pressing Next. **Episodes per session** can limit playback to one, two or three episodes, including the selected episode and any repeats.
+- **Settings** lets parents hide shows, require full episodes and protect Settings with a four-digit PIN. Clearing history leaves favorites intact.
 
 ## Catalog and availability
 

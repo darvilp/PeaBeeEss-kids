@@ -20,6 +20,8 @@ private val Context.store by preferencesDataStore("family")
 object Options {
     val edition = stringPreferencesKey("edition")
     val autoplay = booleanPreferencesKey("auto")
+    val loop = booleanPreferencesKey("loop")
+    val pbsOrder = booleanPreferencesKey("pbsOrder")
     val limit = intPreferencesKey("limit")
     val full = booleanPreferencesKey("full")
     val hidden = stringSetPreferencesKey("hidden")
@@ -30,6 +32,12 @@ object Options {
 
 val Preferences.rules get() = Rules(this[Options.full] == true, this[Options.hidden].orEmpty(),
     Edition.entries.firstOrNull { it.name == this[Options.edition] } ?: Edition.All)
+val Preferences.queueSettings get() = QueueSettings(
+    loop = this[Options.loop] != false,
+    order = if (this[Options.pbsOrder] == true) EpisodeOrder.Pbs else EpisodeOrder.Season,
+    limit = this[Options.limit] ?: 0
+)
+
 fun now() = System.currentTimeMillis()
 private const val DAY = 86_400_000L
 private const val PROGRAM_VERSION = "metadata-1"
@@ -181,7 +189,8 @@ class Catalog(app: Application) : AndroidViewModel(app) {
         } catch (_: Unavailable) {
             Resolved(video.copy(expires = now(), checked = now()), null)
         }
-        val current = resolved.video.withKnownMetadata(stored)
+        // The detail response may come from a different collection (e.g. Featured).
+        val current = resolved.video.withKnownMetadata(stored).copy(rank = stored.rank)
         dao.save(listOf(current))
         return resolved.copy(video = current)
     }

@@ -18,7 +18,9 @@ emulator -list-avds
 ./gradlew assembleDebugAndroidTest lintDebug
 ```
 
-The first build needs Google Maven, Maven Central and the Gradle distribution. After dependency download, try `--offline`. The queue tests can also run with only the JDK using `./gradlew --configure-on-demand :queue:test`. Automated catalog tests use synthetic records. Local HLS clips and WebVTT are original fixtures, regenerable with `sh tools/fixtures.sh` and FFmpeg with libx264.
+The first build needs Google Maven, Maven Central and the Gradle distribution. After dependency download, try `--offline`. The original proof-of-concept queue tests can also run with only the JDK using `./gradlew --configure-on-demand :queue:test`. Automated catalog tests use synthetic records. Local HLS clips and WebVTT are original fixtures, regenerable with `sh tools/fixtures.sh` and FFmpeg with libx264.
+
+The app's episode ordering and looping tests run with `testDebugUnitTest`. Android builds use the checked-in launcher artwork. To update the icon and TV banner after changing `tools/launcher.svg`, run `sh tools/launcher.sh` with Inkscape 1.x.
 
 ## TV smoke test
 
@@ -34,9 +36,9 @@ adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.L
 The instrumentation APK is only needed to run the tests. The tests use their own databases and an isolated Compose activity. A synthetic program refresh simulates GraphQL success followed by an outage and checks the stored types and playback order. The filter test uses remote keys to change the saved edition and checks focus when the dialog reopens.
 
 1. Verify silent launch, focus visibility, Browse letter jumps and Search with the TV keyboard. Open a result, then press Back and verify the same card stays highlighted.
-2. From Settings, choose Offline playback test. With autoplay on and All remaining selected, check both local clips, CC, pause, seek, Next and the final stop. Try canceling the countdown and turning autoplay off. The local clips do not require PBS.
+2. From Settings, choose Offline playback test. With the default playback settings, verify Sunrise → Sunset → Sunrise, including both countdowns. Check CC, pause, seek and manual Next. Turn off Loop episodes and verify that Sunset has no Next and stops at the end. Check that a two-episode limit stops playback even with looping enabled. The local clips do not require PBS.
 3. Open Browse, press Up to reach Filters and check all three choices. Check that Home shows the filter only when a restriction is active. Reopen the app to verify persistence. Where available, try the alternate edition shortcut in All videos and confirm that Next stays in the chosen edition.
-4. Play a public full episode, try audio and captions, seek near the end and check the five-second countdown and transition. Press Home to check background pause. Verify resume and favorite persistence after relaunch. Interrupt connectivity to check Retry and Back.
+4. Compare Season & episode with PBS order on a show where they differ. Play a public full episode, try audio and captions, seek near the end and check the five-second countdown and transition. Press Home to check background pause. Verify resume and favorite persistence after relaunch. Interrupt connectivity to check Retry and Back.
 5. Verify a hidden show disappears from the catalog, search and library. Check the full-episodes switch, optional PIN and watch-history confirmation. Restore the household settings when done.
 6. On a physical TV, check launcher visibility, remote navigation, overscan, captions, hardware decoding, audio and A/V sync throughout two full episodes. Test a consented update with the same signer using [the updater guide](updates.md).
 

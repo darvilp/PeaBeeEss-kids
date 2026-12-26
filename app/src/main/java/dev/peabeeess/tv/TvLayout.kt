@@ -10,6 +10,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.*
@@ -67,9 +69,8 @@ private fun Rail(active: Tab, menu: Tab?, select: (Tab) -> Unit) {
         .background(Color(0xFF0E1930)).padding(horizontal = 10.dp, vertical = 26.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp).background(Mint, RoundedCornerShape(15.dp)), Alignment.Center) {
-                IconImage(Icons.Default.PlayArrow, Night, 34)
-            }
+            // Crop the adaptive icon's safe padding for the navigation rail.
+            Image(painterResource(R.drawable.bee_foreground), null, Modifier.size(46.dp).scale(1.65f))
             if (menu != null) Label("  PeaBeeEss", 19, bold = true)
         }
         Spacer(Modifier.height(23.dp))

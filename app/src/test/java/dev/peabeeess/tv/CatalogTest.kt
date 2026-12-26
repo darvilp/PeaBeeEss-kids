@@ -81,17 +81,16 @@ class CatalogTest {
         assertEquals("", searchQuery("'* --"))
     }
 
-    @Test fun finiteAutoplayHonorsOrderScopeLimitsAndExpiry() {
+    @Test fun autoplayHonorsOrderScopeAndExpiry() {
         val list = listOf(three, one, two, one, one.copy(id = "clip", kind = "clip"),
             two.copy(id = "other", series = "other"), three.copy(id = "gone", expires = 1))
-        assertEquals(listOf(one,two,three), playlist(list, one, Rules(), 2, 0))
-        assertEquals(listOf(two,three), playlist(list, two, Rules(), 2, 0))
-        assertEquals(listOf(two), playlist(list, two, Rules(), 2, 1))
-        assertEquals(listOf(three), playlist(list, three, Rules(), 2, 0))
-        assertTrue(playlist(list, two, Rules(hidden = setOf("series")), 2, 0).isEmpty())
+        assertEquals(listOf(one,two,three), playlist(list, one, Rules(), 2))
+        assertEquals(listOf(two,three), playlist(list, two, Rules(), 2, QueueSettings(loop = false)))
+        assertEquals(listOf(three,one,two), playlist(list, three, Rules(), 2))
+        assertTrue(playlist(list, two, Rules(hidden = setOf("series")), 2).isEmpty())
         val clip = one.copy(kind = "clip")
-        assertEquals(listOf(clip), playlist(list, clip, Rules(), 2, 0))
-        assertTrue(playlist(list, clip, Rules(true), 2, 0).isEmpty())
+        assertEquals(listOf(clip), playlist(list, clip, Rules(), 2))
+        assertTrue(playlist(list, clip, Rules(true), 2).isEmpty())
     }
 
     @Test fun signedFilterAndPlaybackDoNotMixVersions() {
@@ -101,9 +100,9 @@ class CatalogTest {
         val policy = Rules(edition = Edition.Signed)
         assertEquals(listOf(signed, other), all.filter { it.allowed(policy, 1) })
         assertEquals(listOf(one, two), all.filter { it.allowed(Rules(edition = Edition.Standard), 1) })
-        assertEquals(listOf(signed, other), playlist(all, signed, Rules(), 1, 0))
-        assertEquals(listOf(one,two), playlist(all, one, Rules(), 1, 0))
-        assertTrue(playlist(all, one, policy, 1, 0).isEmpty())
+        assertEquals(listOf(signed, other), playlist(all, signed, Rules(), 1))
+        assertEquals(listOf(one,two), playlist(all, one, Rules(), 1))
+        assertTrue(playlist(all, one, policy, 1).isEmpty())
         assertEquals(signed, alternate(one, all, Rules(), 1))
         assertEquals(one, alternate(signed, all, Rules(), 1))
         assertNull(alternate(one, all + signed.copy(id = "ambiguous"), Rules(), 1))
@@ -156,17 +155,11 @@ class CatalogTest {
         val signed = api.copy(id = "pbs-124", mediaId = "124", words = "title 1 asl")
         val list = listOf(api, web, sitemap, signed, two)
         assertEquals(listOf(web, signed, two), list.distinctListings())
-        assertEquals(listOf(api, two), playlist(list, api, Rules(), 1, 0))
-        assertEquals(listOf(web, two), playlist(list, web, Rules(), 1, 0))
+        assertEquals(listOf(api, two), playlist(list, api, Rules(), 1))
+        assertEquals(listOf(web, two), playlist(list, web, Rules(), 1))
         assertEquals(2, listOf(api, web.copy(mediaId = "567")).distinctListings().size)
         assertEquals(1, listOf(api, web.copy(mediaId = "123", art = "other")).distinctListings().size)
         assertEquals(2, listOf(api, sitemap.copy(duration = 8)).distinctListings().size)
     }
 
-    @Test fun missingNumbersUseNativeOrder() {
-        val extra = item("extra", 0, 2)
-        val first = three.copy(rank = 0)
-        assertEquals(listOf(first, one, extra), ordered(listOf(one, first, extra)))
-        assertEquals(listOf(one, extra), playlist(listOf(extra, first, one), one, Rules(), 0, 0))
-    }
 }

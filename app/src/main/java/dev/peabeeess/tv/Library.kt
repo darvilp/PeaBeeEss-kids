@@ -110,10 +110,17 @@ fun alternate(video: Video, items: List<Video>, policy: Rules, time: Long): Vide
     }
 }
 
-fun ordered(videos: List<Video>): List<Video> {
+enum class EpisodeOrder(val title: String) {
+    Season("Season & episode"), Pbs("PBS order")
+}
+
+fun ordered(videos: List<Video>, order: EpisodeOrder): List<Video> {
     val distinct = videos.distinctBy { it.id }
-    return if (distinct.all { it.numbered }) distinct.sortedWith(compareBy(Video::season, Video::number, Video::rank))
-    else distinct.sortedBy { it.rank }
+    if (order == EpisodeOrder.Pbs) return distinct.sortedBy { it.rank }
+    // Missing numbers shouldn't change the sequence of the numbered episodes.
+    val (numbered, extras) = distinct.partition { it.numbered }
+    return numbered.sortedWith(compareBy(Video::season, Video::number, Video::rank)) +
+        extras.sortedBy { it.rank }
 }
 
 fun searchQuery(input: String) = normalized(input).split(' ').filter { it.isNotEmpty() }

@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+    viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <radialGradient id="night" cx=".35" cy=".3" r=".82">
+      <stop stop-color="#253d80"/>
+      <stop offset="1" stop-color="#111637"/>
+    </radialGradient>
+    <linearGradient id="honey" x2="0" y2="1">
+      <stop stop-color="#ffeb66"/>
+      <stop offset=".55" stop-color="#ffcc36"/>
+      <stop offset="1" stop-color="#ff9b1b"/>
+    </linearGradient>
+    <linearGradient id="mint" x2="0" y2="1">
+      <stop stop-color="#bdfff3"/>
+      <stop offset="1" stop-color="#36dcce"/>
+    </linearGradient>
+    <path id="spark" d="M0 -13 Q2 -2 12 0 Q2 2 0 13 Q-2 2 -12 0 Q-2 -2 0 -13"/>
+    <g id="wing">
+      <path fill="url(#mint)" d="M69 110 C46 61 7 66 8 104 Q9 130 43 146 C-1 187 50 209 79 166Z"/>
+      <path stroke="white" stroke-width="7" fill="none" stroke-linecap="round" d="M21 106 Q17 86 34 90"/>
+    </g>
+    <g id="bee" fill="#101631" color="#101631" transform="rotate(-8 128 128)">
+      <use xlink:href="#wing"/>
+      <use xlink:href="#wing" transform="translate(256 0) scale(-1 1)"/>
+      <g fill="#ffcd32" stroke="#ffcd32" stroke-width="9" stroke-linecap="round">
+        <path d="M107 69 Q107 45 84 29 M149 69 Q149 45 172 29" fill="none"/>
+        <circle cx="83" cy="28" r="7"/>
+        <circle cx="173" cy="28" r="7"/>
+      </g>
+      <path fill="url(#honey)" d="M49 127 Q49 56 128 56 Q207 56 207 127 L201 164 C197 201 172 233 128 233 C84 233 59 201 55 164Z"/>
+      <path id="stripe" d="M52 151 Q128 163 204 151 Q202 176 190 197 Q128 211 66 197 Q54 176 52 151Z"/>
+      <path id="play" fill="#fff" d="M117 168 Q117 162 123 165 L145 178 Q150 181 145 184 L123 197 Q117 200 117 194Z"/>
+      <g id="face">
+        <rect x="80" y="97" width="19" height="28" rx="9.5"/>
+        <rect x="157" y="97" width="19" height="28" rx="9.5"/>
+        <path d="M115 119 C120 132 136 132 141 119" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>
+      </g>
+      <g fill="white">
+        <circle cx="86" cy="104" r="3.5"/>
+        <circle cx="163" cy="104" r="3.5"/>
+        <path d="M77 83 Q88 72 109 70" fill="none" stroke="#fff7b0" stroke-width="7" stroke-linecap="round"/>
+      </g>
+      <g fill="#ff8052">
+        <ellipse cx="76" cy="132" rx="12" ry="7"/>
+        <ellipse cx="180" cy="132" rx="12" ry="7"/>
+      </g>
+    </g>
+    <mask id="cutouts" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect width="256" height="256" fill="white"/>
+      <g transform="rotate(-8 128 128)">
+        <use xlink:href="#stripe"/>
+        <use xlink:href="#play"/>
+        <use xlink:href="#face"/>
+      </g>
+    </mask>
+    <!-- Rounded, hand-drawn lettering shared by the three syllables. -->
+    <path id="e" d="M4 39 H32 C32 16 4 17 4 39 C4 54 20 58 30 51"/>
+    <path id="s" d="M27 27 C16 21 4 25 5 32 C6 41 29 37 29 47 C29 55 16 58 5 52"/>
+  </defs>
+  <g id="banner">
+    <rect width="640" height="360" fill="url(#night)"/>
+    <g fill="#75f5d8">
+      <use xlink:href="#spark" transform="translate(65 75) scale(1.35)"/>
+      <use xlink:href="#spark" transform="translate(581 259) scale(1.5)"/>
+      <circle cx="308" cy="222" r="5"/>
+    </g>
+    <g fill="#ffce39">
+      <use xlink:href="#spark" transform="translate(557 67)"/>
+      <use xlink:href="#spark" transform="translate(268 244)"/>
+      <circle cx="88" cy="292" r="6"/>
+      <circle cx="291" cy="76" r="4"/>
+    </g>
+    <use xlink:href="#bee" transform="translate(27 65) scale(.90)"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(280 101) scale(.842)">
+      <g stroke="white" stroke-width="10">
+        <path d="M6 55 V9 H21 C43 9 43 37 21 37 H6"/>
+        <use xlink:href="#e" x="43"/>
+        <path d="M118 26 V55 M118 40 C118 20 89 20 89 40 C89 60 118 60 118 40"/>
+        <path d="M136 9 H152 C172 9 172 31 152 31 H136 M136 9 V55 H154 C175 55 175 31 154 31"/>
+        <use xlink:href="#e" x="179"/>
+        <use xlink:href="#e" x="221"/>
+        <path d="M295 9 H271 V55 H296 M271 31 H291"/>
+        <use xlink:href="#s" x="306"/>
+        <use xlink:href="#s" x="345"/>
+      </g>
+      <g stroke-width="21" transform="translate(56 89)">
+        <path stroke="#69f6d2" transform="rotate(-6 30 45)" d="M6 7 V89 M68 6 L9 54 M31 37 L67 89"/>
+        <path stroke="#ffca36" transform="rotate(6 104 45)" d="M104 38 V89 M104 4 V6"/>
+        <path stroke="#ff836f" d="M186 4 V89 M186 62 C186 23 132 23 132 62 C132 101 186 101 186 62"/>
+        <path stroke="#83dcff" transform="rotate(6 244 65)" d="M260 38 C237 29 217 36 217 48 C217 65 263 57 263 76 C263 90 240 96 216 84"/>
+      </g>
+    </g>
+  </g>
+  <g id="legacy" transform="translate(680 0)">
+    <rect width="256" height="256" rx="54" fill="url(#night)"/>
+    <use xlink:href="#bee" transform="translate(10 10) scale(.92)"/>
+  </g>
+  <g id="foreground" transform="translate(970 0)">
+    <rect width="432" height="432" fill="none"/>
+    <use xlink:href="#bee" transform="translate(88 88)"/>
+  </g>
+  <g id="mono" transform="translate(1430 0)">
+    <rect width="432" height="432" fill="none"/>
+    <g transform="translate(88 88)">
+      <mask id="silhouette" style="mask-type:alpha"><use xlink:href="#bee"/></mask>
+      <g mask="url(#cutouts)">
+        <rect width="256" height="256" mask="url(#silhouette)" fill="white"/>
+      </g>
+    </g>
+  </g>
+</svg>

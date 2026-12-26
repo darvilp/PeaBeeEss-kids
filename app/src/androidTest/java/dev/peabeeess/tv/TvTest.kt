@@ -19,6 +19,22 @@ import org.junit.runner.RunWith
 class TvTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun tvLauncherHasBannerAndIcon() {
+        val context = ui.activity.applicationContext
+        val packages = context.packageManager
+        val intent = packages.getLeanbackLaunchIntentForPackage(context.packageName)
+        assertNotNull(intent)
+        val activity = packages.getActivityInfo(intent!!.component!!, 0)
+        val banner = requireNotNull(activity.loadBanner(packages))
+        assertTrue(banner.intrinsicWidth > 0)
+        assertEquals(16f / 9f, banner.intrinsicWidth.toFloat() / banner.intrinsicHeight, .02f)
+        val icon = activity.loadIcon(packages)
+        assertEquals(icon.intrinsicWidth, icon.intrinsicHeight)
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            assertTrue(icon is android.graphics.drawable.AdaptiveIconDrawable)
+        }
+    }
+
     @OptIn(ExperimentalTestApi::class)
     @Test fun remoteEditionPickerStartsOnSavedChoiceAndConfirmsWithCenter() {
         var selection by mutableStateOf(Edition.Signed)
@@ -94,7 +110,12 @@ class TvTest {
                 val stored = dao.series(show.id)
                 assertEquals("podcast", stored[1].kind)
                 assertEquals(listOf("pbs-3", "pbs-1"),
-                    playlist(stored, stored.last(), Rules(full = true), now(), 0).map { it.id })
+                    playlist(stored, stored.last(), Rules(full = true), now()).map { it.id })
+                val pbs = QueueSettings(order = EpisodeOrder.Pbs)
+                assertEquals(listOf("pbs-1", "pbs-3"),
+                    playlist(stored, stored.first(), Rules(), now(), pbs).map { it.id })
+                assertEquals(listOf("pbs-3"),
+                    playlist(stored, stored.last(), Rules(), now(), pbs.copy(loop = false)).map { it.id })
             }
         } finally {
             db.close()

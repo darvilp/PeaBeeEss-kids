@@ -38,9 +38,18 @@ internal fun settings(route: Route, model: Catalog, updates: Updates, hide: () -
         return@buildList
     }
     val auto = prefs[Options.autoplay] != false
-    val limit = prefs[Options.limit] ?: 0
+    val (loop, order, limit) = prefs.queueSettings
     option("autoplay", "Autoplay    ·    ${on(auto)}", "Playback") { model.change { it[Options.autoplay] = !auto } }
-    option("limit", "Episodes per session    ·    " + if (limit > 0) "$limit" else "All remaining") {
+    option("loop", "Loop episodes    ·    ${on(loop)}") { model.change { it[Options.loop] = !loop } }
+    option("order", "Episode order    ·    ${order.title}") {
+        model.change { it[Options.pbsOrder] = order != EpisodeOrder.Pbs }
+    }
+    val limitLabel = when {
+        limit > 0 -> "$limit"
+        loop -> "Unlimited"
+        else -> "All remaining"
+    }
+    option("limit", "Episodes per session    ·    $limitLabel") {
         model.change { it[Options.limit] = (limit + 1) % 4 }
     }
     val audio = prefs[Options.audio] ?: "English"
@@ -51,6 +60,8 @@ internal fun settings(route: Route, model: Catalog, updates: Updates, hide: () -
     option("reset", "Reset playback preferences") {
         model.change {
             it.remove(Options.autoplay)
+            it.remove(Options.loop)
+            it.remove(Options.pbsOrder)
             it.remove(Options.limit)
             it.remove(Options.edition)
             it.remove(Options.audio)

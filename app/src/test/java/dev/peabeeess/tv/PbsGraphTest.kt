@@ -32,8 +32,8 @@ class PbsGraphTest {
         assertEquals(listOf("fullEpisode", "fullEpisode", "podcast", "short"), rows.map { it.kind })
         assertEquals(listOf(4, 1, 0, 0), rows.map { it.number })
         assertEquals(rows.take(2), rows.filter { it.allowed(Rules(full = true), 1) })
-        assertEquals(listOf(rows[1], rows[0]), playlist(rows, rows[1], Rules(), 1, 0))
-        assertEquals(listOf(rows[2]), playlist(rows, rows[2], Rules(), 1, 0))
+        assertEquals(listOf(rows[1], rows[0]), playlist(rows, rows[1], Rules(), 1))
+        assertEquals(listOf(rows[2]), playlist(rows, rows[2], Rules(), 1))
     }
 
     @Test fun missingGraphServiceUsesOriginalListingsAndOrder() = runBlocking {
@@ -45,7 +45,7 @@ class PbsGraphTest {
         for (fail in failures) {
             val fallback = PbsGraph(post = fail).enrich(show, rows)
             assertEquals(rows, fallback)
-            assertEquals(rows, playlist(fallback, rows.first(), Rules(), 1, 0))
+            assertEquals(rows, playlist(fallback, rows.first(), Rules(), 1))
         }
     }
 
@@ -60,7 +60,7 @@ class PbsGraphTest {
         val rows = graph.enrich(show, listOf(standard, signed, moved))
         assertEquals(listOf(standard.copy(season = 1, number = 1), signed, moved), rows)
         assertEquals(signed, alternate(rows.first(), rows, Rules(), 1))
-        assertEquals(listOf(signed), playlist(rows, signed, Rules(), 1, 0))
+        assertEquals(listOf(signed), playlist(rows, signed, Rules(), 1))
     }
 
     @Test fun onlyLookupMissingDataForValidActiveEpisodes() = runBlocking {
@@ -95,7 +95,7 @@ class PbsGraphTest {
         val records = listOf(web, signed)
         assertEquals(listOf(signed), records.distinctListings())
         assertEquals(listOf(web), records.distinctListings(web.id))
-        assertEquals(listOf(signed), playlist(records, signed, Rules(edition = Edition.Signed), 0, 0))
+        assertEquals(listOf(signed), playlist(records, signed, Rules(edition = Edition.Signed), 0))
     }
 
     @Test fun respectsBackoffAndNeverSwallowsCancellation() = runBlocking {

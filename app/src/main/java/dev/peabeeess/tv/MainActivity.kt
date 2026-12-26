@@ -152,6 +152,7 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
     var playback by remember { mutableStateOf<Pair<Video, Boolean>?>(null) }
     val prefs = model.prefs ?: return
     val rules = prefs.rules
+    val queueSettings = prefs.queueSettings
     val marks = model.marks
     val signed = model.signed.filter { it.allowed(rules, now()) }
     val signedShows = signed.map { it.series }.toSet()
@@ -265,7 +266,7 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
             title = "Show details"
             val all = recent(data).distinctListings()
             val mixed = all.any { it.series != show.id }
-            val episodes = all.filter { it.episode }.let { if (mixed) it else ordered(it) }
+            val episodes = all.filter { it.episode }.let { if (mixed) it else ordered(it, queueSettings.order) }
             val start = resume.firstOrNull { it.series == show.id && it.episode } ?: episodes.firstOrNull() ?: all.firstOrNull()
             val count = if (episodes.isEmpty()) "${all.size} videos" else "${episodes.size} full episodes"
             val buttons = buildList {
@@ -343,9 +344,9 @@ internal fun Client(model: Catalog, updates: Updates, activity: MainActivity, ke
             } else if (filtered) rows += Strip("versions", listOf(filter))
             shelf("Continue Watching", resume.map { videoTile(it, true) })
             var next by remember { mutableStateOf(emptyList<Video>()) }
-            LaunchedEffect(saved, rules) {
+            LaunchedEffect(saved, rules, queueSettings) {
                 next = saved.filter { it.episode && marks[it.id]?.watched == true }.distinctBy { it.series }.mapNotNull { v ->
-                    ordered(recent(model.dao.series(v.series)).filter { it.episode && it.signed == v.signed }.distinctListings(v.id)).dropWhile { it.id != v.id }.drop(1)
+                    playlist(model.dao.series(v.series), v, rules, now(), queueSettings).drop(1)
                         .firstOrNull { marks[it.id]?.watched != true && it !in resume }
                 }
             }

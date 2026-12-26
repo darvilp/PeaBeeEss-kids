@@ -27,8 +27,7 @@ private fun clock(ms: Long) = String.format(Locale.ROOT, "%d:%02d", ms / 60000, 
 fun Player(model: Catalog, video: Video, restart: Boolean, activity: MainActivity,
            keys: ((Int) -> Boolean) -> Unit, exit: (String) -> Unit) {
     val prefs = model.prefs!!
-    var items by remember { mutableStateOf(listOf(video)) }
-    var index by remember { mutableIntStateOf(0) }
+    var queue by remember { mutableStateOf<EpisodeQueue?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
     var countdown by remember { mutableIntStateOf(0) }
@@ -40,8 +39,9 @@ fun Player(model: Catalog, video: Video, restart: Boolean, activity: MainActivit
     var focus by remember { mutableIntStateOf(0) }
     var input by remember { mutableIntStateOf(0) }
     var scrub by remember { mutableStateOf<Long?>(null) }
-    val current = items[index]
-    val next = items.getOrNull(index + 1)
+    val current = queue?.current ?: video
+    val played = queue?.played ?: 0
+    val next = queue?.next
     val player = remember { ExoPlayer.Builder(activity).build().also { it.setHandleAudioBecomingNoisy(true) } }
     val demo = current.series == "demo"
     val cc = prefs[Options.cc] ?: "English"
@@ -61,7 +61,7 @@ fun Player(model: Catalog, video: Video, restart: Boolean, activity: MainActivit
         save()
     }
     fun step() {
-        if (index >= items.lastIndex) return
+        val following = queue?.advance() ?: return
         save()
         scrub = null
         player.stop()
@@ -74,13 +74,15 @@ fun Player(model: Catalog, video: Video, restart: Boolean, activity: MainActivit
         message = ""
         focus = 0
         controls = true
-        index++
+        queue = following
+        attempt = 0
     }
 
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
-                if (player.currentMediaItem?.mediaId != items[index].id) return
+                val id = queue?.current?.id ?: return
+                if (player.currentMediaItem?.mediaId != id) return
                 when (state) {
                     androidx.media3.common.Player.STATE_IDLE -> Unit
                     androidx.media3.common.Player.STATE_BUFFERING -> busy = true
@@ -89,9 +91,8 @@ fun Player(model: Catalog, video: Video, restart: Boolean, activity: MainActivit
                         duration = player.duration.coerceAtLeast(0)
                     }
                     androidx.media3.common.Player.STATE_ENDED -> {
-                        val id = items[index].id
                         if (!demo) model.edit(id) { it.copy(position = 0, watched = true, touched = now()) }
-                        if (model.prefs?.get(Options.autoplay) != false && index < items.lastIndex && model.visible) {
+                        if (model.prefs?.get(Options.autoplay) != false && queue?.next != null && model.visible) {
                             focus = 0
                             countdown = 5
                         } else exit("Finished")
@@ -123,34 +124,40 @@ fun Player(model: Catalog, video: Video, restart: Boolean, activity: MainActivit
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, cc == "Off")
             .build()
     }
-    LaunchedEffect(index, attempt) {
+    LaunchedEffect(played, current.id, attempt) {
         busy = true
         message = ""
         try {
             val resolved = if (demo) Resolved(current, null) else model.details(current, fresh = true)
             val item = resolved.video
             if ((!demo && !item.allowed(model.rules, now())) || (!demo && resolved.stream == null) ||
-                (index > 0 && (item.series != items.first().series || item.signed != items.first().signed || !item.episode))) {
-                when {
-                    index == 0 -> {
-                        busy = false
-                        focus = 0
-                        message = "This video isn’t available on PBS KIDS right now."
-                    }
-                    index < items.lastIndex -> step()
-                    else -> exit("Video unavailable")
+                (played > 0 && (item.series != current.series || item.signed != current.signed || !item.episode))) {
+                if (played == 0) {
+                    busy = false
+                    focus = 0
+                    message = "This video isn’t available on PBS KIDS right now."
+                } else {
+                    val following = queue?.skipUnavailable()
+                    if (following == null) exit("Video unavailable") else queue = following
                 }
                 return@LaunchedEffect
             }
-            if (index == 0) {
+            if (queue == null) {
                 val show = model.shows.find { it.id == item.series }
                 if (show != null && item.episode && model.dao.sync(show.key) == null) {
                     try { model.load(show) } catch (e: Exception) { if (e is CancellationException) throw e }
                 }
                 val list = if (demo) demoVideos() else model.dao.series(item.series)
-                items = playlist(list, item, if (demo) Rules() else model.rules, now(), prefs[Options.limit] ?: 0).ifEmpty { listOf(item) }
+                val settings = prefs.queueSettings
+                val items = playlist(list, item, if (demo) Rules() else model.rules, now(), settings)
+                if (items.isEmpty()) {
+                    exit("Video unavailable")
+                    return@LaunchedEffect
+                }
+                queue = EpisodeQueue(items, settings)
             }
-            val resume = if (demo || (index == 0 && restart && attempt == 0)) 0L else model.dao.mark(item.id)?.position ?: 0L
+            val startOver = attempt == 0 && ((played == 0 && restart) || queue?.repeating == true)
+            val resume = if (demo || startOver) 0L else model.dao.mark(item.id)?.position ?: 0L
             player.setMediaItem(resolved.media(), resume)
             player.prepare()
             player.playWhenReady = !paused && model.visible
@@ -167,7 +174,7 @@ fun Player(model: Catalog, video: Video, restart: Boolean, activity: MainActivit
             if (countdown == 1) step() else if (countdown > 1) countdown--
         }
     }
-    LaunchedEffect(index, input, paused, busy, message, controls) {
+    LaunchedEffect(played, input, paused, busy, message, controls) {
         activity.stayAwake(!paused && message.isEmpty())
         if (controls && !paused && !busy && message.isEmpty()) {
             delay(4500)
@@ -175,7 +182,7 @@ fun Player(model: Catalog, video: Video, restart: Boolean, activity: MainActivit
             focus = 0
         }
     }
-    LaunchedEffect(index) {
+    LaunchedEffect(played) {
         var ticks = 0
         while (true) {
             if (controls) position = player.currentPosition
