@@ -16,13 +16,46 @@ class GitHubReleasesTest {
     private fun metadata(tag: String, assets: String = apk) =
         JSONObject("""{"tag_name":"$tag","draft":false,"prerelease":false,"assets":[$assets]}""")
 
-    @Test fun acceptsPersonalAndInstallationTokensButRejectsUnsafeHeaders() {
+    @Test fun publicChecksAndDownloadsNeverReadOldCredentials() {
+        val replies = mutableListOf<Reply>()
+        val client = GitHubReleases({ error("unnecessary credential read") }) { url ->
+            when {
+                url.path.endsWith("/latest") -> Reply(url, 200, metadata("v0.10.0").toString())
+                url.host == "api.github.com" -> Reply(url, 302, redirect = "https://release-assets.githubusercontent.com/app")
+                else -> Reply(url, 200, "abc")
+            }.also(replies::add)
+        }
+        val newer = requireNotNull(client.check("0.9"))
+        client.download(newer, temp.newFile())
+        assertFalse(client.privateAccess)
+        assertEquals(3, replies.size)
+        replies.forEach { assertNull(it.getRequestProperty("Authorization")) }
+    }
+
+    @Test fun privateFallbackValidatesExistingTokensAndSkipsAnonymousRedirects() {
         for (token in listOf("github_pat_test_123", "ghs_123_head.payload-test.sig_123")) {
-            val client = GitHubReleases(token) { url -> Reply(url, 200, metadata("v1.0.0").toString()) }
-            assertNull(client.check("1.0.0"))
+            val calls = mutableListOf<Reply>()
+            val client = GitHubReleases({ token }) { url ->
+                when (calls.size) {
+                    0, 1 -> Reply(url, 404)
+                    2 -> Reply(url, 200, metadata("v0.10.0").toString())
+                    3 -> Reply(url, 302, redirect = "https://release-assets.githubusercontent.com/file")
+                    4 -> Reply(url, 200, "abc")
+                    else -> Reply(url, 200, metadata("v0.10.0").toString())
+                }.also(calls::add)
+            }
+            val newer = requireNotNull(client.check("0.9"))
+            assertTrue(client.privateAccess)
+            client.download(newer, temp.newFile())
+            assertNull(client.check("0.10.0"))
+            assertFalse(client.privateAccess)
+            assertEquals(listOf(null, null, "Bearer $token", "Bearer $token", null, null),
+                calls.map { it.getRequestProperty("Authorization") })
         }
         for (token in listOf("", "two words", "first\r\nsecond", "a\u0000b")) {
-            assertThrows(UpdateError::class.java) { GitHubReleases(token) }
+            assertThrows(UpdateError::class.java) {
+                GitHubReleases({ token }) { Reply(it, 404) }.check("1.0")
+            }
         }
     }
 
@@ -46,7 +79,7 @@ class GitHubReleasesTest {
 
     @Test fun checksLatestOnFixedRepoAndIgnoresOtherAssets() {
         val body = metadata("v0.10.0", """{"name":"notes.txt"},$apk""")
-        val client = GitHubReleases("fake") { url ->
+        val client = GitHubReleases() { url ->
             assertEquals("https://api.github.com/repos/darvilp/PeaBeeEss-kids/releases/latest", url.toString())
             Reply(url, 200, body.toString())
         }
@@ -55,23 +88,23 @@ class GitHubReleasesTest {
 
     @Test fun distinguishesAnEmptyRepositoryFromMissingAccess() {
         fun check(code: Int) = assertThrows(UpdateError::class.java) {
-            GitHubReleases("fake") { url ->
+            GitHubReleases() { url ->
                 Reply(url, if (url.path.endsWith("latest")) 404 else code, "[]")
             }.check("1.0")
         }
         assertTrue(check(200).message!!.contains("No stable"))
-        assertTrue(check(404).message!!.contains("access"))
+        assertTrue(check(404).message!!.contains("manually"))
     }
 
     @Test fun followsGitHubAssetRedirectWithoutSendingCredentials() {
         val calls = mutableListOf<Reply>()
         val file = temp.newFile()
-        GitHubReleases("fake") { url ->
+        GitHubReleases() { url ->
             if (calls.isEmpty()) Reply(url, 302, redirect = "https://release-assets.githubusercontent.com/file").also(calls::add)
             else Reply(url, 200, "abc").also(calls::add)
         }.download(release, file)
         assertTrue(calls.first().url.path.endsWith("/releases/assets/42"))
-        assertEquals("Bearer fake", calls.first().getRequestProperty("Authorization"))
+        assertNull(calls.first().getRequestProperty("Authorization"))
         assertNull(calls.last().getRequestProperty("Authorization"))
         assertFalse(calls.first().instanceFollowRedirects)
         assertEquals("abc", file.readText())
@@ -80,12 +113,12 @@ class GitHubReleasesTest {
     @Test fun rejectsInsecureRedirectsBadDigestsAndPartialDownloads() {
         for (target in listOf("http://objects.githubusercontent.com/a", "https://example.com/a")) {
             assertThrows(UpdateError::class.java) {
-                GitHubReleases("fake") { Reply(it, 302, redirect = target) }.download(release, temp.newFile())
+                GitHubReleases() { Reply(it, 302, redirect = target) }.download(release, temp.newFile())
             }
         }
         for (body in listOf("ab", "xyz", "abcd")) {
             assertThrows(UpdateError::class.java) {
-                GitHubReleases("fake") { Reply(it, 200, body) }.download(release, temp.newFile())
+                GitHubReleases() { Reply(it, 200, body) }.download(release, temp.newFile())
             }
         }
     }

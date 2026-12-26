@@ -11,7 +11,8 @@ import org.json.JSONObject
  */
 internal class PbsGraph(
     private val post: (String) -> String = PbsCatalogSource::graph,
-    private val clock: () -> Long = ::now
+    private val clock: () -> Long = ::now,
+    private val beforeRequest: suspend () -> Unit = {}
 ) {
     // Isolate outages and Retry-After from the main catalog and playback hosts.
     @Volatile private var retryAt = 0L
@@ -21,6 +22,8 @@ internal class PbsGraph(
         currentCoroutineContext().ensureActive()
         if (!available) return null
         return try {
+            beforeRequest()
+            if (!available) return null
             val result = JSONObject(post(document))
             // A field-level error can coexist with valid results for other IDs.
             result.optJSONObject("data")

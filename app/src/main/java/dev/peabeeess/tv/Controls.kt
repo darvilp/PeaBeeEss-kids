@@ -85,6 +85,7 @@ internal fun settings(route: Route, model: Catalog, updates: Updates, hide: () -
     }
     option("refresh", "Refresh catalog", "Catalog and updates") { model.refresh(true); notify("Refreshing catalog…") }
     option("update", updates.label, updates.message) { updates.onSelect() }
+    if (updates.hasLegacyAccess) option("forget", "Remove private GitHub access") { updates.forgetAccess() }
     option("about", "PeaBeeEss Kids  ·  v${BuildConfig.VERSION_NAME}  ·  Independent of PBS", "About") {
         notify("A personal player for Android TV")
     }

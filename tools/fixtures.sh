@@ -1,7 +1,7 @@
 #!/bin/sh
 # Generate original, local HLS VOD samples with English WebVTT sidecars.
 set -eu
-cd "$(dirname "$0")/../app/src/main/assets"
+cd "$(dirname "$0")/../app/src/debug/assets"
 episode() {
     id=$1 background=$2 color=$3 pitch=$4 label=$5
     mkdir -p "$id"

@@ -39,14 +39,16 @@ val Preferences.queueSettings get() = QueueSettings(
 )
 
 fun now() = System.currentTimeMillis()
-private const val DAY = 86_400_000L
+private const val HOME = "catalog:home"
+private const val SITEMAP = "/sitemap.xml"
 private const val PROGRAM_VERSION = "metadata-1"
 
 class Catalog(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, Library::class.java, "library.db").build()
     val dao = db.dao()
     private val store = app.store
-    private val graph = PbsGraph()
+    private val pacer = CatalogPacer()
+    private val graph = PbsGraph(beforeRequest = pacer::awaitTurn)
     var prefs by mutableStateOf<Preferences?>(null)
         private set
     val rules get() = prefs?.rules ?: Rules()
@@ -110,7 +112,8 @@ class Catalog(app: Application) : AndroidViewModel(app) {
         revision++
     }
 
-    private suspend fun fetch(path: String, tag: String = "") = withContext(Dispatchers.IO) {
+    private suspend fun fetch(path: String, tag: String = "", playback: Boolean = false) = withContext(Dispatchers.IO) {
+        if (!playback) pacer.awaitTurn()
         if (waitUntil > now()) throw SlowDown(1)
         try {
             PbsCatalogSource.get(path, tag)
@@ -128,7 +131,7 @@ class Catalog(app: Application) : AndroidViewModel(app) {
     }
 
     private fun Sync?.currentProgram() =
-        this != null && now() - updated < DAY && (tag == PROGRAM_VERSION || !graph.available)
+        this != null && freshAt(now()) && (tag == PROGRAM_VERSION || !graph.available)
 
     private suspend fun saveProgram(show: Show, entries: List<Video>, fromCache: Boolean = false) {
         val rows = withContext(Dispatchers.IO) { graph.enrich(show, entries) }
@@ -145,7 +148,7 @@ class Catalog(app: Application) : AndroidViewModel(app) {
         locks.getOrPut(show.id) { Mutex() }.withLock {
             val old = dao.sync(show.key)
             if (!force && old.currentProgram()) return
-            if (!force && old != null && now() - old.updated < DAY) {
+            if (!force && old != null && old.freshAt(now())) {
                 // Upgrade the v1.0 cache without downloading all the program pages again.
                 saveProgram(show, dao.series(show.id), fromCache = true)
                 if (graph.available) dao.stamp(old.copy(tag = PROGRAM_VERSION))
@@ -180,7 +183,7 @@ class Catalog(app: Application) : AndroidViewModel(app) {
         if (video.series == "demo") return Resolved(video, null)
         if (!fresh && now() - stored.checked < DAY) return Resolved(stored, null)
         val resolved = try {
-            val page = fetch(video.path)
+            val page = fetch(video.path, playback = fresh)
             if (video.path.startsWith("/v2/")) {
                 val all = shows
                 val listing = withContext(Dispatchers.Default) { KidsApi.parse(page.text!!, video.path, all, now()) }
@@ -200,6 +203,33 @@ class Catalog(app: Application) : AndroidViewModel(app) {
         currentCoroutineContext().ensureActive()
     }
 
+    private suspend fun home(force: Boolean): List<Show> {
+        val previous = dao.all()
+        featured = dao.members(HOME)
+        if (!force && previous.isNotEmpty() && dao.sync(HOME).freshAt(now(), HOME_TTL)) return previous
+        val programs = optional { fetch(KidsApi.home).text }
+        val web = optional {
+            val page = fetch("/videos")
+            withContext(Dispatchers.Default) { PbsCatalogSource.listing(page.text!!) }
+        }
+        val indexed = programs?.let { body ->
+            optional { withContext(Dispatchers.Default) { KidsApi.shows(body, web?.shows ?: previous) } }
+        }
+        val list = (indexed ?: web?.shows ?: throw IOException("No catalog")).map { show ->
+            val prev = previous.find { it.id == show.id }
+            show.copy(description = prev?.description.orEmpty(), api = show.api.ifEmpty { prev?.api.orEmpty() })
+        }
+        require(list.isNotEmpty())
+        dao.saveShows(list)
+        if (indexed != null && web != null) dao.prune(list.map { it.id })
+        if (web != null) {
+            dao.merge(web.videos, false)
+            featured = web.videos.filter { it.episode }.distinctBy { it.id }
+            dao.collection(HOME, featured)
+        }
+        if (indexed != null && web != null) dao.stamp(Sync(HOME, now(), ""))
+        return list
+    }
 
     fun refresh(force: Boolean = false) {
         worker?.cancel()
@@ -208,33 +238,14 @@ class Catalog(app: Application) : AndroidViewModel(app) {
             progress = "Loading shows…"
             shelves()
             try {
-                val programs = optional { fetch(KidsApi.home).text }
-                val web = optional {
-                    val page = fetch("/videos")
-                    withContext(Dispatchers.Default) { PbsCatalogSource.listing(page.text!!) }
-                }
-                val previous = dao.all()
-                val indexed = programs?.let { body ->
-                    optional { withContext(Dispatchers.Default) { KidsApi.shows(body, web?.shows ?: previous) } }
-                }
-                val list = (indexed ?: web?.shows ?: throw IOException("No catalog")).map { show ->
-                    val prev = previous.find { it.id == show.id }
-                    show.copy(description = prev?.description.orEmpty(), api = show.api.ifEmpty { prev?.api.orEmpty() })
-                }
-                require(list.isNotEmpty())
-                dao.saveShows(list)
-                if (indexed != null && web != null) dao.prune(list.map { it.id })
-                if (web != null) {
-                    dao.merge(web.videos, false)
-                    featured = web.videos.filter { it.episode }
-                }
+                val list = home(force)
                 shelves()
                 var missed = 0
                 // Load signed editions up front, including entries omitted on some series pages.
                 try {
                     val path = "/videos/american-sign-language-full-episodes"
                     val old = dao.sync(path)
-                    if (force || old == null || now() - old.updated >= DAY) {
+                    if (force || !old.freshAt(now())) {
                         val response = fetch(path, old?.tag.orEmpty())
                         response.text?.let { html ->
                             val items = withContext(Dispatchers.Default) { PbsCatalogSource.listing(html).videos }
@@ -253,7 +264,6 @@ class Catalog(app: Application) : AndroidViewModel(app) {
                     try {
                         val old = dao.sync(show.key)
                         if (force || !old.currentProgram()) {
-                            delay(750)
                             load(show, force)
                         }
                     } catch (e: Exception) {
@@ -264,23 +274,7 @@ class Catalog(app: Application) : AndroidViewModel(app) {
                 }
                 shelves()
                 if (missed > 0) warning = "$missed shows need a refresh"
-                val index = fetch("/sitemap.xml")
-                val pages = withContext(Dispatchers.Default) { PbsCatalogSource.sitemapPages(index.text!!) }
-                pages.forEachIndexed { i, path ->
-                    awaitIdle()
-                    val old = dao.sync(path)
-                    if (old == null || now() - old.updated >= DAY) {
-                        progress = "Indexing videos   ${i + 1} / ${pages.size}"
-                        delay(1200)
-                        val response = fetch(path, old?.tag.orEmpty())
-                        response.text?.let { xml ->
-                            val items = withContext(Dispatchers.Default) { PbsCatalogSource.sitemap(xml) }
-                            dao.gaps(items.filter { it.expires > now() })
-                        }
-                        dao.stamp(Sync(path, now(), response.tag))
-                        if (i % 10 == 0) { signed = dao.signed(now()).distinctListings(); revision++ }
-                    }
-                }
+                indexGaps(force)
                 progress = ""
                 shelves()
             } catch (e: Exception) {
@@ -289,5 +283,28 @@ class Catalog(app: Application) : AndroidViewModel(app) {
                 progress = ""
             }
         }
+    }
+
+    private suspend fun indexGaps(force: Boolean) {
+        if (!force && dao.sync(SITEMAP).freshAt(now())) return
+        awaitIdle()
+        val index = fetch(SITEMAP)
+        val pages = withContext(Dispatchers.Default) { PbsCatalogSource.sitemapPages(index.text!!) }
+        pages.forEachIndexed { i, path ->
+            awaitIdle()
+            val old = dao.sync(path)
+            if (force || !old.freshAt(now())) {
+                progress = "Indexing videos   ${i + 1} / ${pages.size}"
+                val response = fetch(path, old?.tag.orEmpty())
+                response.text?.let { xml ->
+                    val items = withContext(Dispatchers.Default) { PbsCatalogSource.sitemap(xml) }
+                    dao.gaps(items.filter { it.expires > now() })
+                }
+                dao.stamp(Sync(path, now(), response.tag))
+                if (i % 10 == 0) { signed = dao.signed(now()).distinctListings(); revision++ }
+            }
+        }
+        // Only stamp a complete pass. Resume interrupted indexing on next launch.
+        if (pages.isNotEmpty()) dao.stamp(Sync(SITEMAP, now(), ""))
     }
 }

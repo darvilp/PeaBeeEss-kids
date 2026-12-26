@@ -1,0 +1,76 @@
+name: Android TV
+on:
+  pull_request:
+  push:
+    branches: [main, android-tv-poc]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android build tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+      - name: Build and test both variants
+        run: ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest assembleDebug assembleDebugAndroidTest lintDebug assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: unsigned-tv
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    if: github.repository == 'darvilp/PeaBeeEss-kids' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    environment: release
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a version tag on the reviewed branch
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-tv
+          path: unsigned
+      - name: Install the pinned signer
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
+      - name: Sign and verify TV APK
+        env:
+          TV_KEYSTORE_B64: ${{ secrets.TV_KEYSTORE_B64 }}
+          TV_STORE_PASSWORD: ${{ secrets.TV_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export TV_KEYSTORE="$(mktemp "$RUNNER_TEMP/tv.XXXXXXXX")"
+          trap 'rm -f "$TV_KEYSTORE"' EXIT
+          printf '%s' "${TV_KEYSTORE_B64:?Missing release keystore}" | base64 --decode > "$TV_KEYSTORE"
+          unset TV_KEYSTORE_B64
+          bash tools/sign-release.sh "${GITHUB_REF_NAME#v}" unsigned/app-release-unsigned.apk
+      - name: Publish the verified APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" "PeaBeeEss-Kids-TV-$version.apk" --verify-tag \
+            --title "PeaBeeEss Kids TV $version" --generate-notes

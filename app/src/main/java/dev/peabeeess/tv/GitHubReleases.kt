@@ -57,25 +57,31 @@ internal fun releaseFor(json: JSONObject, installed: String): Release? {
 }
 
 internal class GitHubReleases(
-    private val token: String?,
+    private val legacyToken: () -> String? = { null },
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
-    init {
-        // GitHub App installation tokens can contain dot-separated, base64url-encoded segments.
-        if (token != null && !token.matches(Regex("[A-Za-z0-9_.-]+"))) {
-            throw UpdateError("Invalid GitHub token format.")
-        }
-    }
+    var privateAccess = false
+        private set
 
     fun check(installed: String): Release? {
-        val body = request(URL("$RELEASES/latest"), allowMissing = true) { it.jsonText() }
+        privateAccess = false
+        val latest = URL("$RELEASES/latest")
+        var body = request(latest, allowMissing = true) { it.jsonText() }
         if (body == null) {
-            // GitHub also returns 404 when the token cannot see a private repository.
-            val releases = request(URL("$RELEASES?per_page=1")) { it.jsonText() }
-            JSONArray(releases!!)
-            throw UpdateError("No stable releases published on GitHub yet.")
+            // An empty public repository also returns 404 for latest. Never send
+            // a legacy token unless the repository's release list is private too.
+            val releases = request(URL("$RELEASES?per_page=1"), allowMissing = true) { it.jsonText() }
+            if (releases != null) {
+                JSONArray(releases)
+                throw UpdateError("No stable releases published on GitHub yet.")
+            }
+            if (legacyToken().isNullOrBlank()) {
+                throw UpdateError("Releases aren’t public yet. Install the APK manually.")
+            }
+            privateAccess = true
+            body = request(latest) { it.jsonText() }
         }
-        return releaseFor(JSONObject(body), installed)
+        return releaseFor(JSONObject(requireNotNull(body)), installed)
     }
 
     fun download(release: Release, file: File) {
@@ -103,7 +109,11 @@ internal class GitHubReleases(
                 connection.readTimeout = 20_000
                 connection.setRequestProperty("User-Agent", "PeaBeeEss-Kids-TV")
                 connection.setRequestProperty("Accept", if (binary) "application/octet-stream" else "application/vnd.github+json")
-                if (hop == 0 && token != null) connection.setRequestProperty("Authorization", "Bearer $token")
+                if (hop == 0 && privateAccess) {
+                    val token = legacyToken().orEmpty()
+                    if (!token.matches(Regex("[A-Za-z0-9_.-]+"))) throw UpdateError("Invalid GitHub token format.")
+                    connection.setRequestProperty("Authorization", "Bearer $token")
+                }
                 when (val code = connection.responseCode) {
                     200 -> return connection.inputStream.use(read)
                     301, 302, 303, 307, 308 -> {
@@ -115,7 +125,7 @@ internal class GitHubReleases(
                         ) throw UpdateError("Untrusted download address.")
                     }
                     404 -> if (allowMissing) return null else throw UpdateError("GitHub resource unavailable. Check repository access.")
-                    401 -> throw UpdateError("GitHub access expired or invalid. Replace the token.")
+                    401 -> throw UpdateError("Private access expired. Install the APK manually.")
                     403, 429 -> throw UpdateError("GitHub denied access or reached its rate limit. Try later.")
                     else -> throw UpdateError("GitHub returned HTTP $code. Try later.")
                 }

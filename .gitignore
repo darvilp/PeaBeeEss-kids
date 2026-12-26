@@ -23,3 +23,7 @@ keystore.properties
 # Device-only inputs
 playback.tsv
 github-token
+*.p12
+*.pfx
+*.pass
+*.idsig

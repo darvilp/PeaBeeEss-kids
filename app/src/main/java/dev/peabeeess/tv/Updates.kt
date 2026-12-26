@@ -24,6 +24,9 @@ class UpdateFileProvider : FileProvider()
 
 internal class Updates(private val activity: ComponentActivity) {
     private val tokenFile get() = activity.noBackupFilesDir.resolve("github-token")
+    private val client = GitHubReleases(legacyToken = { tokenFile.takeIf { it.isFile }?.readText()?.trim() })
+    var hasLegacyAccess by mutableStateOf(false)
+        private set
     private val directory get() = activity.cacheDir.resolve("updates")
     private val prefs by lazy { activity.getSharedPreferences("updates", Context.MODE_PRIVATE) }
 
@@ -53,20 +56,29 @@ internal class Updates(private val activity: ComponentActivity) {
 
     fun check(automatic: Boolean) {
         if (busy) return
+        hasLegacyAccess = tokenFile.isFile
         val now = System.currentTimeMillis()
-        if (automatic && (!tokenFile.isFile || now - prefs.getLong("checked", 0) in 0 until 86_400_000L)) return
+        if (automatic && now - prefs.getLong("checked", 0) in 0 until 86_400_000L) return
         prefs.edit().putLong("checked", now).apply()
         runTask("Checking GitHub…") {
-            val result = withContext(Dispatchers.IO) { client().check(BuildConfig.VERSION_NAME) }
+            val result = withContext(Dispatchers.IO) { client.check(BuildConfig.VERSION_NAME) }
+            if (!client.privateAccess && hasLegacyAccess) removeToken()
             release = result
             message = if (result == null) "You’re up to date." else "A newer version is available."
         }
     }
 
-    private fun client(): GitHubReleases {
-        val token = tokenFile.takeIf { it.isFile }?.readText()?.trim()
-        if (token.isNullOrEmpty()) throw UpdateError("Private repository. Set up read-only GitHub access with ADB.")
-        return GitHubReleases(token)
+    fun forgetAccess() {
+        if (busy) return
+        release = null
+        ready = null
+        removeToken()
+        message = if (hasLegacyAccess) "Couldn’t remove private access." else "GitHub access removed from this TV."
+    }
+
+    private fun removeToken() {
+        tokenFile.delete()
+        hasLegacyAccess = tokenFile.isFile
     }
 
     private fun download(update: Release) {
@@ -76,7 +88,7 @@ internal class Updates(private val activity: ComponentActivity) {
                 directory.listFiles()?.forEach { it.delete() }
                 val apk = File.createTempFile("release-", ".apk", directory)
                 try {
-                    client().download(update, apk)
+                    client.download(update, apk)
                     activity.verifyUpdate(apk, update.version)
                     apk
                 } catch (e: Exception) {
@@ -134,7 +146,7 @@ internal class Updates(private val activity: ComponentActivity) {
 
 @Suppress("DEPRECATION")
 private fun Activity.verifyUpdate(apk: File, version: String) {
-    val flags = PackageManager.GET_SIGNATURES
+    val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
     val installed = packageManager.getPackageInfo(packageName, flags)
     val candidate = packageManager.getPackageArchiveInfo(apk.path, flags)
         ?: throw UpdateError("Invalid Android package.")
@@ -142,8 +154,11 @@ private fun Activity.verifyUpdate(apk: File, version: String) {
         PackageInfoCompat.getLongVersionCode(candidate) <= PackageInfoCompat.getLongVersionCode(installed) ||
         !sameVersion(candidate.versionName.orEmpty(), version)
     ) throw UpdateError("APK does not match the release or is not a newer build.")
-    val trusted = installed.signatures.orEmpty().toSet()
-    if (trusted.isEmpty() || candidate.signatures.orEmpty().toSet() != trusted) {
+    // Compare the current platform signer, not a historical certificate.
+    fun signers(info: android.content.pm.PackageInfo) = if (Build.VERSION.SDK_INT >= 28)
+        info.signingInfo?.apkContentsSigners.orEmpty().toSet() else info.signatures.orEmpty().toSet()
+    val trusted = signers(installed)
+    if (trusted.isEmpty() || signers(candidate) != trusted) {
         throw UpdateError("APK signing certificate does not match this app.")
     }
 }
