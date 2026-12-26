@@ -1,26 +1,63 @@
-# Codex Cloud setup
+# Building and checking the TV client
 
-Select this repository when creating a [Cloud environment](https://developers.openai.com/codex/environments/cloud-environments). The initial checkout contains documentation only, so automatic dependency detection may miss the Android toolchain.
+## Environment
 
-## Setup prompt
+Use a full JDK 21, Android command-line tools, platform-tools, `platforms;android-36` and `build-tools;36.0.0`. SDK installation requires acceptance of the applicable Android SDK licenses. The checksum-pinned wrapper supplies Gradle 8.14.3. Set `JAVA_HOME` and `ANDROID_HOME` and put the JDK bin, SDK cmdline-tools/latest/bin, platform-tools and emulator directories on PATH. Provide writable Gradle and Android user directories. If the network requires a proxy, configure the JVM HTTPS proxy too.
 
-> Prepare this environment for native Android development with Kotlin, Compose for TV and AndroidX Media3. Android TV is the primary target. Keep phones and tablets in scope for later touch layouts. Install a compatible JDK, Android SDK command-line tools, platform-tools, a stable Android SDK platform and matching build tools. Set JAVA_HOME, ANDROID_HOME and PATH for future tasks. Verify java, javac, sdkmanager and adb, and report installed versions and the SDK path. Check access to Google Maven, Maven Central and Gradle distributions. Leave application scaffolding for the first development task.
-
-## Verification
-
-Run these checks after setup and again in a new task to confirm that the tools persisted.
+Verify the paths and installed packages in a fresh task. Files installed in task storage and a debug signing key are not guaranteed to persist. See [signing and recovery](release.md) before preparing a release. Keep debug installations on a separate device or disposable emulator.
 
 ```sh
 java -version
 javac -version
 sdkmanager --list_installed
 adb version
+adb devices
+emulator -list-avds
+./gradlew --version
+./gradlew testDebugUnitTest testReleaseUnitTest assembleDebug assembleRelease
+./gradlew assembleDebugAndroidTest lintDebug
 ```
 
-Once the Android project exists, commit its Gradle wrapper and run the following from the repository root.
+The first build needs Google Maven, Maven Central and the Gradle distribution. After dependency download, try `--offline`. The original proof-of-concept queue tests can also run with only the JDK using `./gradlew --configure-on-demand :queue:test`. Automated catalog tests use synthetic records. Local HLS clips and WebVTT are original fixtures, regenerable with `sh tools/fixtures.sh` and FFmpeg with libx264.
+
+The app's episode ordering and looping tests run with `testDebugUnitTest`. Android builds use the checked-in launcher artwork. To update the icon and TV banner after changing `tools/launcher.svg`, run `sh tools/launcher.sh` with Inkscape 1.x.
+
+## TV smoke test
+
+Install on an authorized Android TV device or emulator. Set `ANDROID_SERIAL` when more than one device is connected.
 
 ```sh
-./gradlew testDebugUnitTest assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w dev.peabeeess.tv.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -n dev.peabeeess.tv/.MainActivity
 ```
 
-Use synthetic records for offline tests of ordering, duplicates, expiry and queue termination. Test real playback on a TV or TV emulator with a remote. The initial investigation observed requests to `pbskids.org`, `urs.pbs.org` and `kids.pbs-video.pbs.org`. The build and offline unit tests should work independently of PBS availability.
+The instrumentation APK is only needed to run the tests. The tests use their own databases and an isolated Compose activity. A synthetic program refresh simulates GraphQL success followed by an outage and checks the stored types and playback order. The filter test uses remote keys to change the saved edition and checks focus when the dialog reopens.
+
+1. Verify silent launch, focus visibility, Browse letter jumps and Search with the TV keyboard. Open a result, then press Back and verify the same card stays highlighted.
+2. On a debug build, choose Settings → Offline playback test. The release build omits this action and its media. With the default playback settings, verify Sunrise → Sunset → Sunrise, including both countdowns. Check CC, pause, seek and manual Next. Turn off Loop episodes and verify that Sunset has no Next and stops at the end. Check that a two-episode limit stops playback even with looping enabled. The local clips do not require PBS.
+3. Open Browse, press Up to reach Filters and check all three choices. Check that Home shows the filter only when a restriction is active. Reopen the app to verify persistence. Where available, try the alternate edition shortcut in All videos and confirm that Next stays in the chosen edition.
+4. Compare Season & episode with PBS order on a show where they differ. Play a public full episode, try audio and captions, seek near the end and check the five-second countdown and transition. Press Home to check background pause. Verify resume and favorite persistence after relaunch. Interrupt connectivity to check Retry and Back.
+5. Verify a hidden show disappears from the catalog, search and library. Check the full-episodes switch, optional PIN and watch-history confirmation. Restore the household settings when done.
+6. On a physical TV, check launcher visibility, remote navigation, overscan, captions, hardware decoding, audio and A/V sync throughout two full episodes. Test a consented update with the same signer using [the updater guide](updates.md).
+
+The client reads the public PBS KIDS home and program feeds, video pages and sitemaps. It can also request episode numbers and video types from `graph.services.pbskids.org`. The catalog remains usable if that host is unavailable. Playback requires current public availability in a supported region. Examples of hosts include `content.services.pbskids.org`, `pbskids.org`, `image.pbs.org`, `urs.pbs.org` and `kids.pbs-video.pbs.org`. No separate playback file is required.
+
+## Cloud emulator observations
+
+An Android TV API 25 x86 image ran on Emulator 37.3.10 without KVM. The default software CPU produced a SIGILL in the system H.264 decoder. This configuration worked with the existing TV AVD named PeaBeeTV25.
+
+```sh
+ANDROID_I_WANT_MY_TCG=yes emulator -avd PeaBeeTV25 -no-window -no-snapshot -no-audio \
+  -gpu swiftshader -memory 2048 -accel off -cores 2 -feature -Wifi -qemu -cpu Nehalem
+```
+
+The cloud test used a temporary emulator system overlay for the environment proxy CA. No such CA ships in the APK. The emulator played both synthetic clips, sampled an API-listed video and a signed episode, displayed captions and advanced from one Sesame Street episode to the next after seeking near the end. Browse, search, filtering, resume and favorites were exercised through the TV interface. Software emulation was slow and sound was disabled. Physical hardware and full-length viewing still need testing.
+
+## Upgrade test
+
+1. Start with a clean, disposable TV emulator. Download the original v1.2.0 APK from the private repository. Verify its SHA-256 is `a51ba98983a04f11d45b8df10f66c622c5aafa7517f2815897bae7662dcf8da4`. Install it and launch through the Leanback intent above.
+2. Turn Autoplay off. Save a favorite and progress. Confirm both are visible in My Library. For an isolated automated test, seed an invented video and matching favorite with 12 seconds of progress in the stopped debug app.
+3. Test both sides of the key rotation boundary. Use `adb install -r` for sideloading. Also test the [in-app updater](updates.md) from a TV with existing private access. Use only ephemeral read access on a disposable test device. Never place a token in test code or logs.
+4. Confirm the package name, version and installed APK SHA-256. Reopen via the TV launcher. Check the saved favorite, Continue Watching and Autoplay. Check for updates again, then remove private access on the disposable TV and verify the manual installation message while releases remain private.

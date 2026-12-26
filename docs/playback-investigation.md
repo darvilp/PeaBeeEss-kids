@@ -1,4 +1,6 @@
-# PBS KIDS on Android TV
+# Original PBS KIDS playback investigation
+
+These notes describe the first prototype and the v1.1.2 playback fix. See the [current controls](../README.md#use-the-remote) for the release defaults, including looping and episode order.
 
 **Recommendation — Build a small native playback prototype.** Four public episodes from three shows yielded playable audio, video and captions. The main maintenance risk is getting reliable episode data as PBS changes its website. No separate streaming server appears necessary for the samples.
 
@@ -14,6 +16,14 @@ I inspected the public website without signing in. I followed the HLS links supp
 | [Weather Hunters – Through Rain, Sun, Snow or Hail](https://pbskids.org/videos/watch/through-rain-sun-snow-or-hail/2583972) | 1 / 21 | 640 × 360 | AAC, 48 kHz | WebVTT |
 
 The four episode records indicated DRM was off. The streams tested had no HLS key tags. The manifests also advertised Spanish and English audio description. Track availability may vary. This was a short desktop decode test. Full-length playback, seeking, track changes, TV hardware decoding and transitions between episodes still need a device test. Live TV is outside this test.
+
+## Playback returning to selection in v1.1.1
+
+On Android TV, opening the featured *Weather Hunters* episode “Christmas in Africa” and selecting Play returned to the details page. The player was released before it prepared a stream. The app process stayed alive. PBS had supplied an HTTPS HLS redirect with path `/redirect/{id}/`. The resolver required the longer `/redirect/{id}/p/pbs-kids/` path even though PBS served a working playlist at the shorter address.
+
+Version 1.1.2 accepts either path on `urs.pbs.org` for both program API records and watch pages. It sends the address as supplied. The existing checks for DRM, expiration and content identity still apply. A manually selected unavailable item stays on the player with Retry and Go back. Automatic advance still skips unavailable entries.
+
+The same Details → Play sequence on the upgraded emulator showed moving video, captions and saved progress. Next started episode 27, “Corky’s Weird Rainforest Mystery”. Back returned to the original details page with Resume available. The unit tests use synthetic URLs so they do not depend on these episodes staying in rotation.
 
 ## Delivery and catalog
 
