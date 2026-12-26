@@ -49,3 +49,7 @@ The client reads the public PBS KIDS home and program feeds, video pages and sit
 1. Install a previous signed release on a disposable TV emulator. Save a favorite, pause partway through a video and turn off Autoplay.
 2. Upgrade without uninstalling. Test both the [in-app updater](updates.md) and `adb install -r` on separate installations. Include one device below API 33 and one at API 33 or above to check signing compatibility.
 3. Confirm the installed version and APK digest. Reopen from the TV launcher and verify the favorite, Resume action and Autoplay setting. A second check should report that the TV is up to date.
+
+## Public updater smoke test
+
+In Actions, run **Public TV upgrade** from main with the latest stable version (without the leading `v`) and its APK SHA-256 (without `sha256:`). The workflow installs v1.3.0 on fresh Android TV 11 and 14 emulators. It uses the app’s Settings screen and Android installer to upgrade, verifies the installed APK digest and confirms that Autoplay stays off after relaunch. No GitHub account or token is provisioned on either TV.
