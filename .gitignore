@@ -18,12 +18,15 @@ local.properties
 .env.local
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pass
+*.key
+*.pem
+*.idsig
 keystore.properties
 
 # Device-only inputs
 playback.tsv
 github-token
-*.p12
-*.pfx
-*.pass
-*.idsig
+github-token.tmp

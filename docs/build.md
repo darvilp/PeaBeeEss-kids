@@ -4,7 +4,7 @@
 
 Use a full JDK 21, Android command-line tools, platform-tools, `platforms;android-36` and `build-tools;36.0.0`. SDK installation requires acceptance of the applicable Android SDK licenses. The checksum-pinned wrapper supplies Gradle 8.14.3. Set `JAVA_HOME` and `ANDROID_HOME` and put the JDK bin, SDK cmdline-tools/latest/bin, platform-tools and emulator directories on PATH. Provide writable Gradle and Android user directories. If the network requires a proxy, configure the JVM HTTPS proxy too.
 
-Verify the paths and installed packages in a fresh task. Files installed in task storage and a debug signing key are not guaranteed to persist. See [signing and recovery](release.md) before preparing a release. Keep debug installations on a separate device or disposable emulator.
+See [signing and recovery](release.md) before preparing a release. Keep debug installations on a separate device or disposable emulator.
 
 ```sh
 java -version
@@ -18,7 +18,7 @@ emulator -list-avds
 ./gradlew assembleDebugAndroidTest lintDebug
 ```
 
-The first build needs Google Maven, Maven Central and the Gradle distribution. After dependency download, try `--offline`. The original proof-of-concept queue tests can also run with only the JDK using `./gradlew --configure-on-demand :queue:test`. Automated catalog tests use synthetic records. Local HLS clips and WebVTT are original fixtures, regenerable with `sh tools/fixtures.sh` and FFmpeg with libx264.
+The first build needs Google Maven, Maven Central and the Gradle distribution. After dependency download, try `--offline`. The queue tests can also run with only the JDK using `./gradlew --configure-on-demand :queue:test`. Automated catalog tests use synthetic records. Local HLS clips and WebVTT are original fixtures, regenerable with `sh tools/fixtures.sh` and FFmpeg with libx264.
 
 The app's episode ordering and looping tests run with `testDebugUnitTest`. Android builds use the checked-in launcher artwork. To update the icon and TV banner after changing `tools/launcher.svg`, run `sh tools/launcher.sh` with Inkscape 1.x.
 
@@ -42,22 +42,10 @@ The instrumentation APK is only needed to run the tests. The tests use their own
 5. Verify a hidden show disappears from the catalog, search and library. Check the full-episodes switch, optional PIN and watch-history confirmation. Restore the household settings when done.
 6. On a physical TV, check launcher visibility, remote navigation, overscan, captions, hardware decoding, audio and A/V sync throughout two full episodes. Test a consented update with the same signer using [the updater guide](updates.md).
 
-The client reads the public PBS KIDS home and program feeds, video pages and sitemaps. It can also request episode numbers and video types from `graph.services.pbskids.org`. The catalog remains usable if that host is unavailable. Playback requires current public availability in a supported region. Examples of hosts include `content.services.pbskids.org`, `pbskids.org`, `image.pbs.org`, `urs.pbs.org` and `kids.pbs-video.pbs.org`. No separate playback file is required.
-
-## Cloud emulator observations
-
-An Android TV API 25 x86 image ran on Emulator 37.3.10 without KVM. The default software CPU produced a SIGILL in the system H.264 decoder. This configuration worked with the existing TV AVD named PeaBeeTV25.
-
-```sh
-ANDROID_I_WANT_MY_TCG=yes emulator -avd PeaBeeTV25 -no-window -no-snapshot -no-audio \
-  -gpu swiftshader -memory 2048 -accel off -cores 2 -feature -Wifi -qemu -cpu Nehalem
-```
-
-The cloud test used a temporary emulator system overlay for the environment proxy CA. No such CA ships in the APK. The emulator played both synthetic clips, sampled an API-listed video and a signed episode, displayed captions and advanced from one Sesame Street episode to the next after seeking near the end. Browse, search, filtering, resume and favorites were exercised through the TV interface. Software emulation was slow and sound was disabled. Physical hardware and full-length viewing still need testing.
+The client reads the public PBS KIDS home and program feeds, video pages and sitemaps. It can also request episode numbers and video types from `graph.services.pbskids.org`. The catalog remains usable if that host is unavailable. Playback requires current public availability in a supported region. Examples of hosts include `content.services.pbskids.org`, `pbskids.org`, `image.pbs.org`, `urs.pbs.org` and `kids.pbs-video.pbs.org`.
 
 ## Upgrade test
 
-1. Start with a clean, disposable TV emulator. Download the original v1.2.0 APK from the private repository. Verify its SHA-256 is `a51ba98983a04f11d45b8df10f66c622c5aafa7517f2815897bae7662dcf8da4`. Install it and launch through the Leanback intent above.
-2. Turn Autoplay off. Save a favorite and progress. Confirm both are visible in My Library. For an isolated automated test, seed an invented video and matching favorite with 12 seconds of progress in the stopped debug app.
-3. Test both sides of the key rotation boundary. Use `adb install -r` for sideloading. Also test the [in-app updater](updates.md) from a TV with existing private access. Use only ephemeral read access on a disposable test device. Never place a token in test code or logs.
-4. Confirm the package name, version and installed APK SHA-256. Reopen via the TV launcher. Check the saved favorite, Continue Watching and Autoplay. Check for updates again, then remove private access on the disposable TV and verify the manual installation message while releases remain private.
+1. Install a previous signed release on a disposable TV emulator. Save a favorite, pause partway through a video and turn off Autoplay.
+2. Upgrade without uninstalling. Test both the [in-app updater](updates.md) and `adb install -r` on separate installations. Include one device below API 33 and one at API 33 or above to check signing compatibility.
+3. Confirm the installed version and APK digest. Reopen from the TV launcher and verify the favorite, Resume action and Autoplay setting. A second check should report that the TV is up to date.

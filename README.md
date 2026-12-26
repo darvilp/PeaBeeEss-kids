@@ -2,9 +2,9 @@
 
 # PeaBeeEss Kids
 
-An independent, on-demand PBS KIDS player for Android TV and Google TV. Find a show with the remote, choose an episode or ASL edition, and pick up where your household left off. Playback starts only when you choose Play or Resume.
+An independent, on-demand PBS KIDS player for Android TV and Google TV. Find a show with the remote, choose an episode or ASL edition, and pick up where your household left off. Browsing is silent. Select a video to play it or open its details.
 
-[Download the latest APK](https://github.com/darvilp/PeaBeeEss-kids/releases/latest) · [Update a TV](docs/updates.md) · [Privacy](PRIVACY.md) · [Build and test](docs/cloud-setup.md)
+[Download the latest APK](https://github.com/darvilp/PeaBeeEss-kids/releases/latest) · [Update a TV](docs/updates.md) · [Privacy](PRIVACY.md) · [Build and test](docs/build.md)
 
 | Playback settings | Five-second countdown |
 | --- | --- |
@@ -12,13 +12,13 @@ An independent, on-demand PBS KIDS player for Android TV and Google TV. Find a s
 
 ## Install
 
-Use the signed universal APK on Android TV 6.0 or later. While the repository is private, sign in on a computer with repository access to download it. Open the APK with the TV’s installer or use ADB on a trusted connection. To upgrade, install over the existing app.
+Use the signed universal APK on Android TV 6.0 or later. Download the APK from [Releases](https://github.com/darvilp/PeaBeeEss-kids/releases/latest). Open the APK with the TV’s installer or use ADB on a trusted connection. To upgrade, install over the existing app.
 
 ```sh
 adb install -r PeaBeeEss-Kids-TV-1.3.0.apk
 ```
 
-Version 1.3.0 is a non-debuggable release. TVs with existing private access can use **Settings → Check for updates**. New installations can check public releases without signing in once those are available. No credentials are bundled in the APK.
+For later versions, use **Settings → Check for updates**. Public releases work without a GitHub account. If GitHub requires sign-in, follow the [manual upgrade instructions](docs/updates.md).
 
 ## Use the remote
 
@@ -40,11 +40,9 @@ The app also asks [PBS KIDS GraphQL](https://graph.services.pbskids.org/graphql)
 
 A sitemap entry with no show or episode classification is withheld when a show is hidden or full-episodes-only is enabled. ASL detection uses PBS title labels. Pairing requires a unique opposite edition with matching show, type, title and compatible episode numbers. Availability is checked again at Play. The player uses clear PBS HLS redirects and leaves playback restrictions in place. No PBS video is bundled or rehosted.
 
-## Development and roadmap
+## Build and contribute
 
-Built with Kotlin, Compose for TV, Media3, Room and DataStore. Start with [building and TV checks](docs/cloud-setup.md), [contributing](CONTRIBUTING.md) or [the playback investigation](docs/playback-investigation.md). Maintainers can review [release signing](docs/release.md) and [security reporting](SECURITY.md).
-
-Next priorities are physical TV coverage across Android versions, hardware playback and caption checks, and a full update test with anonymous release downloads when available.
+The app uses Kotlin, Compose for TV, Media3, Room and DataStore. See the [build and test guide](docs/build.md), [contributing guide](CONTRIBUTING.md), [signing information](docs/release.md) and [security policy](SECURITY.md).
 
 ## License and independence
 
