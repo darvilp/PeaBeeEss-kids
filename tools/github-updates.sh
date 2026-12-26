@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Provision the installed debug build on the authorized device selected by ANDROID_SERIAL.
+# Legacy debug builds through v1.2.0 only. Use Settings or manual installation on v1.3.0.
+# Provision only an authorized TV selected by ANDROID_SERIAL.
 set -euo pipefail
 set +x
 app=dev.peabeeess.tv

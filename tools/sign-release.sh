@@ -20,6 +20,9 @@ if grep -q '^application-debuggable' <<<"$manifest"; then
     echo 'Refusing to sign a debuggable APK.' >&2
     exit 1
 fi
+# This particular lineage preserves app data and the signature permission
+# declared by AndroidX. Losing either capability breaks upgrades on API 33+.
+echo "139e309ab5115cd32aa0f23cec4c5af61eab9058b483615e5a4988e890f73515  $lineage" | sha256sum -c -
 store=(--ks "$TV_KEYSTORE" --ks-pass env:TV_STORE_PASSWORD)
 "$signer" sign --out "$destination" --v4-signing-enabled false --debuggable-apk-permitted false \
     --lineage "$lineage" --rotation-min-sdk-version 33 \

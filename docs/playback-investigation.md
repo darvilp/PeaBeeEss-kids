@@ -1,4 +1,6 @@
-# PBS KIDS on Android TV
+# Original PBS KIDS playback investigation
+
+These notes describe the first prototype and the v1.1.2 playback fix. See the [current controls](../README.md#use-the-remote) for the release defaults, including looping and episode order.
 
 **Recommendation — Build a small native playback prototype.** Four public episodes from three shows yielded playable audio, video and captions. The main maintenance risk is getting reliable episode data as PBS changes its website. No separate streaming server appears necessary for the samples.
 
