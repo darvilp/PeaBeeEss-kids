@@ -1,0 +1,83 @@
+name: Public TV upgrade
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Latest stable version without the v prefix
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 of the published APK
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    if: github.repository == 'darvilp/PeaBeeEss-kids' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['android-30;android-tv;x86', 'android-34;android-tv;x86']
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the public v1.3.0 release without credentials
+        run: |
+          curl -q --retry 3 --proto '=https' --proto-redir '=https' -fsSL -o test.apk \
+            https://github.com/darvilp/PeaBeeEss-kids/releases/download/v1.3.0/PeaBeeEss-Kids-TV-1.3.0.apk
+      - name: Run a disposable Android TV emulator
+        run: |
+          set -euo pipefail
+          image='system-images;${{ matrix.image }}'
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # Only on the disposable GitHub runner. We install an APK and do not build native code.
+          mapfile -t ndks < <(sdkmanager --list_installed | awk '$1 ~ /^ndk;/ {print $1}')
+          if ((${#ndks[@]})); then sdkmanager --uninstall "${ndks[@]}" >/dev/null; fi
+          sdkmanager --install "emulator" "$image" <<< y > "$RUNNER_TEMP/sdk.log" || { tail -c 1300 "$RUNNER_TEMP/sdk.log"; exit 1; }
+          export ANDROID_USER_HOME="$HOME/.android" ANDROID_AVD_HOME="$HOME/.android/avd" ANDROID_EMULATOR_HOME="$HOME/.android"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name testTV --package "$image" --device tv_720p
+          sed -i -E '/^disk.dataPartition.size[[:space:]]*=/d' "$ANDROID_AVD_HOME/testTV.avd/config.ini"
+          echo "disk.dataPartition.size=2048M" >> "$ANDROID_AVD_HOME/testTV.avd/config.ini"
+          echo '465eb250656b1c48004f71143621c916d48c93048dd4a4fefb54664e77a2107d  test.apk' | sha256sum -c
+          emulator -list-avds | grep testTV
+          adb start-server
+          args=(-avd testTV -no-snapshot -no-window -no-audio -no-boot-anim -gpu swiftshader -cores 2 -memory 3072 -feature -Vulkan -camera-back none -camera-front none)
+          # Limit KVM access to the disposable runner account. Run the emulator normally.
+          if [[ ! -w /dev/kvm ]]; then
+            if command -v setfacl; then
+              sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+            else
+              sudo chgrp "$(id -gn)" /dev/kvm
+            fi
+          fi
+          test -w /dev/kvm
+          nohup emulator "${args[@]}" > "$RUNNER_TEMP/emu.log" 2>&1 </dev/null &
+          pid=$!
+          for attempt in {1..80}; do
+            kill -0 "$pid" 2>/dev/null || break
+            if [[ "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]]; then
+              adb shell input keyevent KEYCODE_WAKEUP
+              adb install test.apk
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -65 "$RUNNER_TEMP/emu.log"
+          exit 1
+
+      - name: Upgrade from Settings on a fresh TV without a GitHub login
+        env:
+          TARGET_VERSION: ${{ inputs.version }}
+          TARGET_SHA256: ${{ inputs.sha256 }}
+        run: python3 -u tools/verify-upgrade.py
+      - name: Stop disposable emulator
+        if: always()
+        run: timeout 5 adb emu kill || true

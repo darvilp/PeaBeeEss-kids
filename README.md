@@ -15,10 +15,10 @@ An independent, on-demand PBS KIDS player for Android TV and Google TV. Find a s
 Use the signed universal APK on Android TV 6.0 or later. Download the APK from [Releases](https://github.com/darvilp/PeaBeeEss-kids/releases/latest). Open the APK with the TV’s installer or use ADB on a trusted connection. To upgrade, install over the existing app.
 
 ```sh
-adb install -r PeaBeeEss-Kids-TV-1.3.0.apk
+adb install -r PeaBeeEss-Kids-TV-1.3.1.apk
 ```
 
-For later versions, use **Settings → Check for updates**. Public releases work without a GitHub account. If GitHub requires sign-in, follow the [manual upgrade instructions](docs/updates.md).
+For later versions, use **Settings → Check for updates**. Public releases work without a GitHub account. If you are using v1.2.0 or earlier, see the [manual upgrade instructions](docs/updates.md).
 
 ## Use the remote
 

@@ -1,6 +1,6 @@
 # TV release procedure
 
-The package name is `dev.peabeeess.tv`. Version 1.3.0 uses build 11. Increment both `versionCode` and `versionName` for each release. Ship a single signed, non-debuggable universal APK. Keep debug builds on separate test devices.
+The package name is `dev.peabeeess.tv`. Version 1.3.1 uses build 12. Increment both `versionCode` and `versionName` for each release. Ship a single signed, non-debuggable universal APK. Keep debug builds on separate test devices.
 
 ## Signing continuity
 
@@ -28,7 +28,7 @@ For a manual release on a trusted Linux machine, use JDK 21 and Android build-to
 ```bash
 ./gradlew testDebugUnitTest testReleaseUnitTest lintDebug assembleRelease
 TV_KEYSTORE=/vault/tv.p12 TV_STORE_PASSWORD="$(cat /secure/store.pass)" \
-  bash tools/sign-release.sh 1.3.0
+  bash tools/sign-release.sh 1.3.1
 ```
 
 The script checks the package, version, debug flag and both signing identities. Keep the printed APK digest with the release. Upload only the verified APK.
